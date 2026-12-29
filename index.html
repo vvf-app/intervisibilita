@@ -94,6 +94,10 @@ select.need{border:2px solid var(--red);background:#fff5f5;font-weight:600}
 #gate .gok{background:#fff;color:#1a7f37;border-radius:12px;padding:14px;font-weight:600}
 #gate .gsteps{text-align:left;background:#ffffff1f;border-radius:12px;padding:14px 14px 14px 34px;font-size:16px;line-height:1.6;margin:16px 0 8px}
 #gate .ico{display:inline-block;border:1.5px solid #fff;border-radius:5px;padding:0 4px;font-size:13px}
+#gate .gskip{margin-top:22px;background:none;border:0;color:#fff;text-decoration:underline;font:600 15px system-ui,sans-serif;cursor:pointer;padding:8px}
+#gate .gsmall{font-size:12.5px;opacity:.8;margin-top:2px}#gate #gateOr{margin:14px 0 -6px;text-align:left;font-weight:600}
+.shareBox{display:grid;grid-template-columns:132px 1fr;gap:12px;align-items:center}.shareBox canvas{width:132px;height:132px;background:#fff;border-radius:10px;padding:6px}
+.shareBox .k{word-break:break-all;font-size:12.5px}
 .srcs{display:grid;gap:8px}
 .src{display:grid;grid-template-columns:28px 1fr;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px}
 .src>b{width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
@@ -327,11 +331,16 @@ i.ich.op{transform:rotate(90deg)}
 <img src="logo-v2.png" alt="" width="96" height="96">
 <h1>TAS · Intervisibilità</h1>
 <p>Sul telefono l'app va installata: funziona anche senza campo e conserva in modo sicuro archivio celle e DEM.</p>
-<div id="gateAndroid" hidden><button class="btn" id="gateInstall">Installa l'app</button><p class="gs" id="gateWait">Se il pulsante non risponde: menu <b>⋮</b> del browser → <b>Installa app</b> (o <b>Aggiungi a schermata Home</b>).</p></div>
-<div id="gateIOS" hidden><p class="gs" id="gateBr"></p><ol class="gsteps" id="gateSteps"></ol><p class="gs" id="gateTip"></p><button class="btn sec" id="gateCopy2" hidden>Copia il link per aprirlo in Safari</button></div>
-<div id="gateOther" hidden><ol class="gsteps"><li>Apri il menu del browser (<b>⋮</b> o <b>≡</b>)</li><li>Scegli <b>Installa app</b> o <b>Aggiungi a schermata Home</b></li><li>Apri l'app dall'icona TAS</li></ol></div>
-<div id="gateInApp" hidden><p class="gs">Stai usando il browser interno di un'altra app (WhatsApp, Facebook…). Apri il link in <b>Chrome</b> (Android) o <b>Safari</b> (iPhone) per installarla.</p><button class="btn sec" id="gateCopy">Copia il link</button></div>
+<p class="gs" id="gateBr"></p>
+<button class="btn" id="gateInstall" hidden>Installa l'app</button>
+<button class="btn" id="gateOpen" hidden></button>
+<p class="gs" id="gateOr" hidden>Oppure a mano:</p>
+<ol class="gsteps" id="gateSteps"></ol>
+<p class="gs" id="gateTip"></p>
+<button class="btn sec" id="gateCopy">Copia il link</button>
 <div id="gateDone" hidden><p class="gok"><i class=iok></i> App installata. Chiudi questa pagina e aprila dall'icona <b>TAS</b> sulla schermata Home.</p></div>
+<button class="gskip" id="gateSkip" type="button">Continua dal browser senza installare</button>
+<p class="gs gsmall">Funziona lo stesso, ma il telefono potrebbe cancellare da solo archivio celle e DEM salvati. Installala appena puoi.</p>
 </div></div>
 <div id="rotOv"><div><svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M29 46h6"/><path d="M50 20a14 14 0 0 1 4 10"/><path d="M54 30l-3-3M54 30l3-3"/></svg><b>Ruota il telefono in verticale</b><span>L'app si usa solo in verticale.</span></div></div>
 <div id="pickHint" hidden><i class=ip></i><span>Tocca il punto dell'antenna</span><button id="pickNo" type="button">Annulla</button></div>
@@ -551,6 +560,10 @@ Calcolo: rete regolare in UTM, raggi dall'antenna a ogni cella (tipo viewshed di
 <p class="note">Se lo spegni, nel lavoro attuale trovi il tasto «Salva» su ogni calcolo.</p>
 <label for="optKeep">Cancella dall'archivio i calcoli più vecchi di</label>
 <select id="optKeep"><option value="0">Mai</option><option value="30">30 giorni</option><option value="90">90 giorni</option><option value="365">1 anno</option></select>
+<h2>Condividi l'app</h2>
+<div class="shareBox"><canvas id="qrCv" width="264" height="264"></canvas><div><div class="k" id="appUrl"></div>
+<button class="btn sec sm" id="shLink">Condividi il link</button><button class="btn sec sm" id="shPdf">Guida PDF con QR code</button></div></div>
+<p class="note">Fai inquadrare il QR code a un collega, oppure stampa la guida: ci sono i passaggi per iPhone e Android.</p>
 <h2>Informazioni</h2>
 <div class="about"><b>TAS · Intervisibilità</b><br>Ideata e realizzata da <b>Vigile del fuoco Santucci Paolo</b><br>© 2026 Santucci Paolo · Tutti i diritti riservati<br>Contatti: <a href="mailto:paolo.santucci@vigilfuoco.it">paolo.santucci@vigilfuoco.it</a></div>
 <p class="note">Strumento di supporto per l'intervisibilità speditiva. I risultati vanno sempre verificati dall'operatore TAS.</p>
@@ -649,7 +662,7 @@ const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=index
  return{all:s=>run(s,'readonly',st=>st.getAll()),get:(s,k)=>run(s,'readonly',st=>st.get(k)),put:(s,v)=>run(s,'readwrite',st=>{(Array.isArray(v)?v:[v]).forEach(x=>st.put(x))}),del:(s,k)=>run(s,'readwrite',st=>{st.delete(k)}),delPrefix:(s,p)=>run(s,'readwrite',st=>{st.delete(IDBKeyRange.bound(p,p+'\uffff'))}),clear:s=>run(s,'readwrite',st=>{st.clear()})};
 })();
 const loadLib=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Impossibile caricare '+src));document.head.appendChild(s)});
-const LIB={jspdf:'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',geotiff:'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js',xlsx:'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',fflate:'https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js'};
+const LIB={qr:'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',jspdf:'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',geotiff:'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js',xlsx:'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',fflate:'https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js'};
 
 // =================== mappa ===================
 const mq=matchMedia('(max-width:760px)');
@@ -1803,27 +1816,42 @@ $('btnPdf').onclick=async()=>{
 // =================== installazione obbligatoria su telefono ===================
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
 const ua=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),isInApp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)|Telegram/i.test(ua);
-const needGate=()=>isTouch&&mq.matches&&!isStandalone()&&!/^(localhost|127\.)/.test(location.hostname);
-// browser su iPhone/iPad: le istruzioni cambiano da uno all'altro
 function iosBrowser(){const u=navigator.userAgent,v=(u.match(/OS (\d+)_(\d+)/)||[0,0,0]),ver=+v[1]+(+v[2])/100;
  const b=/CriOS/.test(u)?'Chrome':/FxiOS/.test(u)?'Firefox':/EdgiOS/.test(u)?'Edge':/OPiOS|OPT\//.test(u)?'Opera':/DuckDuckGo|Ddg\//.test(u)?'DuckDuckGo':navigator.brave?'Brave':/GSA\//.test(u)?'Google':'Safari';return{b,ver}}
-function gateIOSFill(){const{b,ver}=iosBrowser(),old=b!=='Safari'&&ver&&ver<16.4;
- const S={Safari:['Tocca <b>Condividi</b> <i class=ish></i> nella barra di Safari (in basso o accanto all\'indirizzo)','Scorri e scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
-  Chrome:['Tocca <b>Condividi</b> <i class=ish></i> nella barra dell\'indirizzo, in alto','Scorri e scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
-  Edge:['Tocca il menu <b>…</b> in basso, poi <b>Condividi</b> <i class=ish></i>','Scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
-  Firefox:['Tocca il menu <b>≡</b> in basso, poi <b>Condividi</b> <i class=ish></i>','Scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS']};
- const st=S[b]||['Tocca <b>Condividi</b> <i class=ish></i> (nella barra o nel menu del browser)','Scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'];
- $('gateBr').innerHTML=old?`Stai usando <b>${b}</b>: con questa versione di iOS l'app si installa solo da <b>Safari</b>.`:`Stai usando <b>${b}</b>.`;
- $('gateSteps').hidden=old;$('gateSteps').innerHTML=st.map(x=>`<li>${x}</li>`).join('');
- $('gateTip').textContent=old?'Copia il link e aprilo in Safari, poi segui le istruzioni.':b==='Safari'?'':'Se non trovi «Aggiungi alla schermata Home», apri il link in Safari.';
- $('gateCopy2').hidden=b==='Safari'}
-function gate(){if(!needGate()){$('gate').hidden=true;return}$('gate').hidden=false;gateIOSFill();
- ['gateAndroid','gateIOS','gateOther','gateInApp','gateDone'].forEach(k=>$(k).hidden=true);
- if(isInApp)$('gateInApp').hidden=false;else if(isIOS)$('gateIOS').hidden=false;else if(deferred)$('gateAndroid').hidden=false;else $('gateOther').hidden=false}
-$('gateInstall').onclick=async()=>{if(!deferred)return gate();deferred.prompt();const c=await deferred.userChoice;deferred=null;if(c.outcome==='accepted'){['gateAndroid','gateOther'].forEach(k=>$(k).hidden=true);$('gateDone').hidden=false}else gate()};
-$('gateCopy2').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('gateCopy2').textContent='Link copiato: incollalo in Safari'}catch{$('gateCopy2').textContent=location.href}};
-$('gateCopy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('gateCopy').textContent='Link copiato ✓'}catch{$('gateCopy').textContent=location.href}};
-addEventListener('appinstalled',()=>{if(!$('gate').hidden){['gateAndroid','gateOther'].forEach(k=>$(k).hidden=true);$('gateDone').hidden=false}});
+const isAndroid=/Android/i.test(ua);
+const needGate=()=>isTouch&&mq.matches&&!isStandalone()&&!/^(localhost|127\.)/.test(location.hostname)&&LS.get('tas-nogate')!=='1';
+const appURL=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+function andBrowser(){const u=ua;return/SamsungBrowser/.test(u)?'Samsung Internet':/EdgA/.test(u)?'Edge':/Firefox/.test(u)?'Firefox':/OPR|Opera/.test(u)?'Opera':/MiuiBrowser|XiaoMi/i.test(u)?'browser Xiaomi':/HuaweiBrowser/.test(u)?'browser Huawei':/YaBrowser|UCBrowser|DuckDuckGo|Vivaldi/.test(u)?'questo browser':/Chrome\//.test(u)?'Chrome':'questo browser'}
+const STEPS={
+ 'iOS Safari':['Tocca <b>Condividi</b> <i class=ish></i> nella barra di Safari (in basso o accanto all\'indirizzo)','Scorri e scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
+ 'iOS Chrome':['Tocca <b>Condividi</b> <i class=ish></i> nella barra dell\'indirizzo, in alto','Scorri e scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
+ 'iOS Edge':['Tocca il menu <b>…</b> in basso, poi <b>Condividi</b> <i class=ish></i>','Scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
+ 'iOS Firefox':['Tocca il menu <b>≡</b> in basso, poi <b>Condividi</b> <i class=ish></i>','Scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
+ 'iOS altro':['Tocca <b>Condividi</b> <i class=ish></i> (nella barra o nel menu del browser)','Scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
+ 'Chrome':['Tocca il menu <b>⋮</b> in alto a destra','Scegli <b>Installa app</b> oppure <b>Aggiungi a schermata Home</b>','Conferma con <b>Installa</b>, poi apri l\'app dall\'icona TAS'],
+ 'Samsung Internet':['Tocca il menu <b>≡</b> in basso a destra','Scegli <b>Aggiungi pagina a</b>, poi <b>Schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
+ 'Firefox':['Tocca il menu <b>⋮</b>','Scegli <b>Installa</b> oppure <b>Aggiungi a schermata Home</b>','Conferma, poi apri l\'app dall\'icona TAS'],
+ 'Edge':['Tocca il menu <b>…</b> in basso','Scegli <b>Aggiungi al telefono</b> oppure <b>Aggiungi a schermata Home</b>','Conferma, poi apri l\'app dall\'icona TAS'],
+ 'Opera':['Tocca il menu <b>⋮</b>','Scegli <b>Aggiungi a…</b>, poi <b>Schermata Home</b>','Conferma, poi apri l\'app dall\'icona TAS']};
+function gate(){if(!needGate()){$('gate').hidden=true;return}$('gate').hidden=false;
+ const show=(id,v)=>$(id).hidden=!v;['gateInstall','gateOpen','gateOr','gateDone'].forEach(k=>show(k,false));
+ let br,steps,tip='',open=null,openTxt='';
+ if(isIOS){const{b,ver}=iosBrowser(),old=b!=='Safari'&&ver&&ver<16.4;
+  if(isInApp){br='Il link si è aperto dentro un\'altra app (WhatsApp, Telegram…): da qui non si può installare.';steps=[];tip='Aprilo in Safari con il tasto qui sopra, oppure copia il link e incollalo in Safari.';open='x-safari-'+appURL();openTxt='Apri in Safari'}
+  else if(old){br=`Stai usando <b>${b}</b>: con questa versione di iOS l'app si installa solo da <b>Safari</b>.`;steps=[];tip='Aprila in Safari e segui le istruzioni.';open='x-safari-'+appURL();openTxt='Apri in Safari'}
+  else{br=`iPhone · <b>${b}</b>`;steps=STEPS['iOS '+b]||STEPS['iOS altro'];if(b!=='Safari'){tip='Se non trovi «Aggiungi alla schermata Home», aprila in Safari.';open='x-safari-'+appURL();openTxt='Oppure apri in Safari'}}}
+ else{const b=andBrowser(),intent='intent://'+appURL().replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end';
+  if(isInApp){br='Il link si è aperto dentro un\'altra app (WhatsApp, Telegram…): da qui non si può installare.';steps=[];tip='Aprilo in Chrome con il tasto qui sopra, poi installa dal menu ⋮.';open=intent;openTxt='Apri in Chrome'}
+  else if(STEPS[b]){br=`${isAndroid?'Android':'Telefono'} · <b>${b}</b>`;steps=STEPS[b];if(deferred){show('gateInstall',true);show('gateOr',true)}
+   if(b!=='Chrome'){tip='Se non trovi la voce, aprila in Chrome.';open=intent;openTxt='Oppure apri in Chrome'}}
+  else{br=`Con il <b>${b}</b> l'installazione spesso non funziona.`;steps=STEPS.Chrome;tip='Aprila in Chrome con il tasto qui sopra, poi segui questi passaggi.';open=intent;openTxt='Apri in Chrome'}}
+ $('gateBr').innerHTML=br;$('gateSteps').hidden=!steps.length;$('gateSteps').innerHTML=steps.map(x=>`<li>${x}</li>`).join('');$('gateTip').textContent=tip;
+ if(open){show('gateOpen',true);$('gateOpen').textContent=openTxt;$('gateOpen').onclick=()=>{location.href=open}}
+ const alt=/^Oppure/.test(openTxt);$('gateOpen').classList.toggle('sec',alt);if(alt)$('gateTip').after($('gateOpen'));else $('gateInstall').after($('gateOpen'))}
+$('gateInstall').onclick=async()=>{if(!deferred)return gate();deferred.prompt();const c=await deferred.userChoice;deferred=null;if(c.outcome==='accepted'){['gateInstall','gateOr','gateSteps','gateOpen'].forEach(k=>$(k).hidden=true);$('gateDone').hidden=false}else gate()};
+$('gateCopy').onclick=async()=>{try{await navigator.clipboard.writeText(appURL());$('gateCopy').textContent='Link copiato ✓'}catch{$('gateCopy').textContent=appURL()}};
+$('gateSkip').onclick=()=>{LS.set('tas-nogate','1');$('gate').hidden=true;setTimeout(()=>map.invalidateSize(),50)};
+addEventListener('appinstalled',()=>{if(!$('gate').hidden){['gateInstall','gateOr','gateSteps','gateOpen'].forEach(k=>$(k).hidden=true);$('gateDone').hidden=false}});
 matchMedia('(display-mode: standalone)').addEventListener?.('change',gate);
 
 // =================== PWA ===================
@@ -1831,12 +1859,31 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.1.2';
+const APP_VER='2.2.0';
 try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
- $('btnOpt').onclick=()=>{showMap(true);upd();$('optAuto').checked=autoSave();$('optKeep').value=LS.get('tas-keep')||'0';$('optVer').textContent='Versione '+APP_VER;$('optDlg').showModal()};
+ $('btnOpt').onclick=()=>{showMap(true);upd();shareFill();$('optAuto').checked=autoSave();$('optKeep').value=LS.get('tas-keep')||'0';$('optVer').textContent='Versione '+APP_VER;$('optDlg').showModal()};
  sw.onclick=e=>{const b=e.target.closest('button');if(!b)return;try{localStorage.setItem('tas-tema',b.dataset.t)}catch(_){}window.__tema();upd()};
  $('optOk').onclick=()=>$('optDlg').close();
+ // ---- condividi l'app: QR code, link e guida PDF
+ const mkQR=async t=>{if(!window.qrcode)await loadLib(LIB.qr);const q=qrcode(0,'M');q.addData(t);q.make();return q};
+ window.shareFill=async()=>{const u=appURL();$('appUrl').textContent=u;try{const q=await mkQR(u),n=q.getModuleCount(),cv=$('qrCv'),g=cv.getContext('2d'),m=Math.floor(cv.width/(n+2)),o=Math.floor((cv.width-m*n)/2);g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#000';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))g.fillRect(o+c*m,o+r*m,m,m)}catch{$('qrCv').hidden=true}};
+ $('shLink').onclick=async()=>{const u=appURL(),t='TAS · Intervisibilità: apri il link e installa l\'app sul telefono (le istruzioni compaiono da sole).';
+  if(navigator.share){try{await navigator.share({title:'TAS · Intervisibilità',text:t,url:u});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(u);$('shLink').textContent='Link copiato ✓'}catch{$('shLink').textContent=u}};
+ $('shPdf').onclick=async()=>{const b=$('shPdf'),o=b.textContent;b.textContent='Preparo la guida…';
+  try{if(!window.jspdf)await loadLib(LIB.jspdf);const u=appURL(),q=await mkQR(u),{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),logo=await logoData();
+   doc.setFillColor(163,18,27);doc.rect(0,0,210,26,'F');if(logo)doc.addImage(logo,'PNG',10,4,18,18);doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(17);doc.text('TAS · Intervisibilità',32,13);doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text('Come installare l\'app sul telefono',32,20);
+   const n=q.getModuleCount(),S=70,c=S/n,x0=(210-S)/2,y0=36;doc.setFillColor(0);for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))doc.rect(x0+k*c,y0+r*c,c+.02,c+.02,'F');
+   doc.setTextColor(0);doc.setFontSize(10);doc.text('Inquadra il QR code con la fotocamera del telefono oppure apri:',105,y0+S+8,{align:'center'});doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(u,105,y0+S+15,{align:'center'});
+   const col=(x,t,st)=>{let y=132;doc.setFillColor(245,245,247);doc.roundedRect(x,y-8,92,86,3,3,'F');doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(163,18,27);doc.text(t,x+5,y);doc.setTextColor(0);doc.setFontSize(10.5);
+    st.forEach((s,i)=>{y+=10;doc.setFont('helvetica','bold');doc.text(String(i+1)+'.',x+5,y);doc.setFont('helvetica','normal');const L=doc.splitTextToSize(s,78);doc.text(L,x+11,y);y+=(L.length-1)*5})};
+   col(10,'iPhone',['Apri il link con Safari (va bene anche Chrome).','Tocca Condividi (il quadrato con la freccia in su): in Safari è nella barra, in Chrome accanto all\'indirizzo in alto.','Scorri e scegli «Aggiungi alla schermata Home», poi «Aggiungi».','Apri l\'app dall\'icona TAS sulla schermata Home.']);
+   col(108,'Android',['Apri il link con Chrome.','Tocca «Installa» se compare, altrimenti il menu con i tre puntini in alto a destra.','Scegli «Installa app» oppure «Aggiungi a schermata Home» e conferma.','Samsung Internet: menu con le tre linee, poi «Aggiungi pagina a» > «Schermata Home».']);
+   let y=228;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Se qualcosa non va',10,y);doc.setFont('helvetica','normal');doc.setFontSize(10);
+   for(const t of['Se il link si apre dentro WhatsApp o Telegram, usa il tasto «Apri in Safari» o «Apri in Chrome» che compare nella pagina, oppure copia il link e incollalo nel browser.','Se non trovi la voce per installare, apri il link in Chrome (Android) o in Safari (iPhone).','Se proprio non riesci, tocca «Continua dal browser senza installare»: l\'app funziona lo stesso.','Archivio celle e DEM restano solo sul tuo telefono: non vengono mai inviati online.']){const L=doc.splitTextToSize('•  '+t,190);y+=6;doc.text(L,10,y);y+=(L.length-1)*4.6}
+   doc.setDrawColor(200);doc.setLineWidth(.2);doc.line(10,286,200,286);doc.setFontSize(7);doc.setTextColor(120);doc.text('TAS · Intervisibilità v'+APP_VER+' · © 2026 Vigile del fuoco Santucci Paolo · Tutti i diritti riservati',10,290.5);
+   saveFile('Guida_installazione_TAS_Intervisibilita.pdf',doc.output('blob'),'application/pdf');b.textContent=o}catch(e){b.textContent='Serve la connessione per creare la guida'}};
  $('optAuto').onchange=e=>{LS.set('tas-autosave',e.target.checked?'1':'0');renderList()};
  $('optKeep').onchange=e=>{LS.set('tas-keep',e.target.value);pruneHist()};
  $('optDlg').addEventListener('click',e=>{if(e.target===$('optDlg'))$('optDlg').close()})}
