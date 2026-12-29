@@ -969,13 +969,30 @@ async function importDem(name,blob,prj,from,tfw){
 }
 // zip letto a flusso: ogni file interno diventa un Blob, senza tenere tutto in memoria
 async function unzipBlobs(file,want){
+ // lettore zip a indice centrale: legge le dimensioni dall'indice finale e decomprime solo i file voluti (regge anche gli zip rifatti su Mac/Linux)
  if(!window.fflate)await loadLib(LIB.fflate);
- const out={},uz=new fflate.Unzip();uz.register(fflate.UnzipInflate);uz.register(fflate.UnzipPassThrough);let bad=null;
- uz.onfile=f=>{if(!want(f.name))return;let parts=[],cur=0,acc=new Blob([]);
-  f.ondata=(err,d,final)=>{if(err){bad=err;return}parts.push(d.slice());cur+=d.length;if(cur>16e6||final){acc=new Blob([acc,...parts]);parts=[];cur=0}if(final)out[f.name]=acc};f.start()};
- const rd=file.stream().getReader();
- for(;;){const{done,value}=await rd.read();if(done){uz.push(new Uint8Array(0),true);break}uz.push(value);if(bad)throw bad}
- if(bad)throw bad;return out}
+ const rd=async(o,n)=>new DataView(await file.slice(o,o+n).arrayBuffer()),L=file.size;
+ const tl=Math.min(L,65557),tv=await rd(L-tl,tl);let e=-1;for(let i=tl-22;i>=0;i--)if(tv.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('zip senza indice');
+ let cnt=tv.getUint16(e+10,true),cdS=tv.getUint32(e+12,true),cdO=tv.getUint32(e+16,true);
+ if(e>=20&&tv.getUint32(e-20,true)===0x07064b50){const z=await rd(Number(tv.getBigUint64(e-12,true)),56);if(z.getUint32(0,true)===0x06064b50){cnt=Number(z.getBigUint64(32,true));cdS=Number(z.getBigUint64(40,true));cdO=Number(z.getBigUint64(48,true))}}
+ const cd=await rd(cdO,cdS),td=new TextDecoder(),ents=[];let p=0;
+ for(let k=0;k<cnt&&p+46<=cdS;k++){if(cd.getUint32(p,true)!==0x02014b50)break;
+  const m=cd.getUint16(p+10,true),nl=cd.getUint16(p+28,true),xl=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true);
+  let cs=cd.getUint32(p+20,true),us=cd.getUint32(p+24,true),lo=cd.getUint32(p+42,true);
+  const name=td.decode(new Uint8Array(cd.buffer,cd.byteOffset+p+46,nl));
+  if(cs===0xffffffff||us===0xffffffff||lo===0xffffffff){let q=p+46+nl;const qe=q+xl;while(q+4<=qe){const id=cd.getUint16(q,true),sz=cd.getUint16(q+2,true);if(id===1){let r=q+4;if(us===0xffffffff){us=Number(cd.getBigUint64(r,true));r+=8}if(cs===0xffffffff){cs=Number(cd.getBigUint64(r,true));r+=8}if(lo===0xffffffff){lo=Number(cd.getBigUint64(r,true))}}q+=4+sz}}
+  if(!name.endsWith('/'))ents.push({name,m,cs,lo});p+=46+nl+xl+cl}
+ const out={};
+ for(const t of ents){if(!want(t.name))continue;
+  const lh=await rd(t.lo,30);if(lh.getUint32(0,true)!==0x04034b50)throw new Error('zip danneggiato');
+  const st=t.lo+30+lh.getUint16(26,true)+lh.getUint16(28,true),raw=file.slice(st,st+t.cs);
+  if(t.m===0){out[t.name]=raw;continue}
+  if(t.m!==8)throw new Error('compressione zip non supportata');
+  let parts=[],cur=0,acc=new Blob([]),bad=null;const inf=new fflate.Inflate((d,fin)=>{parts.push(d.slice());cur+=d.length;if(cur>16e6||fin){acc=new Blob([acc,...parts]);parts=[];cur=0}});
+  const r=raw.stream().getReader();for(;;){const{done,value}=await r.read();if(done){try{inf.push(new Uint8Array(0),true)}catch(er){bad=er}break}try{inf.push(value)}catch(er){bad=er;break}}
+  if(bad)throw bad;if(parts.length)acc=new Blob([acc,...parts]);out[t.name]=acc}
+ return out}
 try{const v=localStorage.getItem('tas_demcrop');if(v!==null)$('demCrop').checked=v==='1'}catch{}
 $('demCrop').onchange=()=>{try{localStorage.setItem('tas_demcrop',$('demCrop').checked?'1':'0')}catch{}};
 $('demShow').onchange=e=>{demChk=e.target.checked;updDemVis()};
@@ -1866,7 +1883,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.3.0';
+const APP_VER='2.3.1';
 try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
  $('btnOpt').onclick=()=>{showMap(true);upd();shareFill();$('optAuto').checked=autoSave();$('optKeep').value=LS.get('tas-keep')||'0';$('optVer').textContent='Versione '+APP_VER;$('optDlg').showModal()};
