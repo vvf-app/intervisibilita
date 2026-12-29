@@ -328,7 +328,7 @@ i.ich.op{transform:rotate(90deg)}
 <h1>TAS · Intervisibilità</h1>
 <p>Sul telefono l'app va installata: funziona anche senza campo e conserva in modo sicuro archivio celle e DEM.</p>
 <div id="gateAndroid" hidden><button class="btn" id="gateInstall">Installa l'app</button><p class="gs" id="gateWait">Se il pulsante non risponde: menu <b>⋮</b> del browser → <b>Installa app</b> (o <b>Aggiungi a schermata Home</b>).</p></div>
-<div id="gateIOS" hidden><ol class="gsteps"><li>Tocca <b>Condividi</b> <i class=ish></i> nella barra di Safari</li><li>Scegli <b>Aggiungi alla schermata Home</b></li><li>Tocca <b>Aggiungi</b>, poi apri l'app dall'icona TAS</li></ol><p class="gs">Su iPhone funziona solo da <b>Safari</b>.</p></div>
+<div id="gateIOS" hidden><p class="gs" id="gateBr"></p><ol class="gsteps" id="gateSteps"></ol><p class="gs" id="gateTip"></p><button class="btn sec" id="gateCopy2" hidden>Copia il link per aprirlo in Safari</button></div>
 <div id="gateOther" hidden><ol class="gsteps"><li>Apri il menu del browser (<b>⋮</b> o <b>≡</b>)</li><li>Scegli <b>Installa app</b> o <b>Aggiungi a schermata Home</b></li><li>Apri l'app dall'icona TAS</li></ol></div>
 <div id="gateInApp" hidden><p class="gs">Stai usando il browser interno di un'altra app (WhatsApp, Facebook…). Apri il link in <b>Chrome</b> (Android) o <b>Safari</b> (iPhone) per installarla.</p><button class="btn sec" id="gateCopy">Copia il link</button></div>
 <div id="gateDone" hidden><p class="gok"><i class=iok></i> App installata. Chiudi questa pagina e aprila dall'icona <b>TAS</b> sulla schermata Home.</p></div>
@@ -714,6 +714,9 @@ $('openBtn').onclick=()=>showMap(false);
     if(dy>60){if(big)setBig(false);else showMap(true)}}}
   y0=null;drag=false};
  P.addEventListener('touchend',en);P.addEventListener('touchcancel',en);
+ // su iPhone lo scorrimento del menu parte subito: sulla barra lo blocchiamo dall'inizio, così il gesto resta all'app (anche nelle schermate lunghe)
+ $('grab').addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+ $('grab').addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
  let o0=null;$('openBtn').addEventListener('touchstart',e=>{o0=e.touches[0].clientY},{passive:true});
  $('openBtn').addEventListener('touchend',e=>{if(o0!==null&&o0-e.changedTouches[0].clientY>20)showMap(false);o0=null});
  // swipe verso l'alto dal bordo inferiore della mappa per aprire
@@ -1273,7 +1276,9 @@ for(const id of['ddLat','ddLon','dmLatG','dmLatM','dmLatS','dmLonG','dmLonM','dm
  el.addEventListener('change',crdChanged);
  // incolla una coordinata completa in un campo qualsiasi: la riconosce da sola
  el.addEventListener('input',()=>{const v=el.value;if(id==='mgI'||!/[,;\s]\s*\S/.test(v.trim()))return;const p=parsePos(v);if(p&&p[0]>35&&p[0]<48){$('pos').value=p[0].toFixed(6)+', '+p[1].toFixed(6);manualMoved();updPos(true);el.blur()}})}
-function startPick(){picking=true;$('pickHint').hidden=false;showMap(true)}
+function startPick(){picking=true;$('pickHint').hidden=false;showMap(true);
+ // inquadra la zona dove toccare: l'antenna se c'è già, altrimenti tutta la regione scelta
+ setTimeout(()=>{map.invalidateSize();const p=parsePos($('pos').value);if(p)map.setView(p,Math.max(map.getZoom(),13),{animate:true});else if(regRect)map.flyToBounds(regRect.getBounds(),{...fpad(16),paddingBottomRight:[16,110],duration:.5})},320)}
 function stopPick(){picking=false;$('pickHint').hidden=true}
 $('btnPick').onclick=()=>startPick();
 $('pickNo').onclick=()=>{stopPick();showMap(false)};
@@ -1799,10 +1804,24 @@ $('btnPdf').onclick=async()=>{
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
 const ua=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),isInApp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)|Telegram/i.test(ua);
 const needGate=()=>isTouch&&mq.matches&&!isStandalone()&&!/^(localhost|127\.)/.test(location.hostname);
-function gate(){if(!needGate()){$('gate').hidden=true;return}$('gate').hidden=false;
+// browser su iPhone/iPad: le istruzioni cambiano da uno all'altro
+function iosBrowser(){const u=navigator.userAgent,v=(u.match(/OS (\d+)_(\d+)/)||[0,0,0]),ver=+v[1]+(+v[2])/100;
+ const b=/CriOS/.test(u)?'Chrome':/FxiOS/.test(u)?'Firefox':/EdgiOS/.test(u)?'Edge':/OPiOS|OPT\//.test(u)?'Opera':/DuckDuckGo|Ddg\//.test(u)?'DuckDuckGo':navigator.brave?'Brave':/GSA\//.test(u)?'Google':'Safari';return{b,ver}}
+function gateIOSFill(){const{b,ver}=iosBrowser(),old=b!=='Safari'&&ver&&ver<16.4;
+ const S={Safari:['Tocca <b>Condividi</b> <i class=ish></i> nella barra di Safari (in basso o accanto all\'indirizzo)','Scorri e scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
+  Chrome:['Tocca <b>Condividi</b> <i class=ish></i> nella barra dell\'indirizzo, in alto','Scorri e scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
+  Edge:['Tocca il menu <b>…</b> in basso, poi <b>Condividi</b> <i class=ish></i>','Scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'],
+  Firefox:['Tocca il menu <b>≡</b> in basso, poi <b>Condividi</b> <i class=ish></i>','Scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS']};
+ const st=S[b]||['Tocca <b>Condividi</b> <i class=ish></i> (nella barra o nel menu del browser)','Scegli <b>Aggiungi alla schermata Home</b>','Tocca <b>Aggiungi</b>, poi apri l\'app dall\'icona TAS'];
+ $('gateBr').innerHTML=old?`Stai usando <b>${b}</b>: con questa versione di iOS l'app si installa solo da <b>Safari</b>.`:`Stai usando <b>${b}</b>.`;
+ $('gateSteps').hidden=old;$('gateSteps').innerHTML=st.map(x=>`<li>${x}</li>`).join('');
+ $('gateTip').textContent=old?'Copia il link e aprilo in Safari, poi segui le istruzioni.':b==='Safari'?'':'Se non trovi «Aggiungi alla schermata Home», apri il link in Safari.';
+ $('gateCopy2').hidden=b==='Safari'}
+function gate(){if(!needGate()){$('gate').hidden=true;return}$('gate').hidden=false;gateIOSFill();
  ['gateAndroid','gateIOS','gateOther','gateInApp','gateDone'].forEach(k=>$(k).hidden=true);
  if(isInApp)$('gateInApp').hidden=false;else if(isIOS)$('gateIOS').hidden=false;else if(deferred)$('gateAndroid').hidden=false;else $('gateOther').hidden=false}
 $('gateInstall').onclick=async()=>{if(!deferred)return gate();deferred.prompt();const c=await deferred.userChoice;deferred=null;if(c.outcome==='accepted'){['gateAndroid','gateOther'].forEach(k=>$(k).hidden=true);$('gateDone').hidden=false}else gate()};
+$('gateCopy2').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('gateCopy2').textContent='Link copiato: incollalo in Safari'}catch{$('gateCopy2').textContent=location.href}};
 $('gateCopy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('gateCopy').textContent='Link copiato ✓'}catch{$('gateCopy').textContent=location.href}};
 addEventListener('appinstalled',()=>{if(!$('gate').hidden){['gateAndroid','gateOther'].forEach(k=>$(k).hidden=true);$('gateDone').hidden=false}});
 matchMedia('(display-mode: standalone)').addEventListener?.('change',gate);
@@ -1812,7 +1831,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.0.9';
+const APP_VER='2.1.2';
 try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
  $('btnOpt').onclick=()=>{showMap(true);upd();$('optAuto').checked=autoSave();$('optKeep').value=LS.get('tas-keep')||'0';$('optVer').textContent='Versione '+APP_VER;$('optDlg').showModal()};
