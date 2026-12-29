@@ -1412,17 +1412,20 @@ $('btnRun').onclick=async()=>{
  if(!isFinite(hA)||!isFinite(hT))return st('Controlla le altezze');
  running=true;$('btnRun').disabled=true;$('next').disabled=true;setBar('runBar',0);$('runSt').scrollIntoView({block:'nearest'});
  try{
-  const epsg='EPSG:326'+zoneOf(lon),[E,N]=toUTM(lat,lon,epsg);
-  const fine=demMetas.filter(m=>m.bb[0]<lat&&m.bb[2]>lat&&m.bb[1]<lon&&m.bb[3]>lon).reduce((a,m)=>Math.min(a,resM(m)),Infinity);
-  let cell=num($('cellsz').value)||(isFinite(fine)?Math.max(5,fine):15);
-  const cap=isTouch?7e6:2e7;if((2*R/cell)**2>cap){cell=Math.ceil(2*R/Math.sqrt(cap));}
-  const n=Math.ceil(R/cell)+2,Wd=2*n+1,Hd=Wd,E0=E-(n+0.5)*cell,N0=N+(n+0.5)*cell;
-  const G={E0,N0,cell,Wd,Hd,epsg};
+  // griglia di lavoro: se c'è un tuo DEM in UTM sull'antenna si calcola nel suo sistema e sulla sua griglia (niente ricampionamento, come Global Mapper)
+  const fm=demMetas.filter(m=>m.bb[0]<lat&&m.bb[2]>lat&&m.bb[1]<lon&&m.bb[3]>lon).sort((a,b)=>resM(a)-resM(b))[0],fine=fm?resM(fm):Infinity;
+  const al=fm&&/^EPSG:(326|258)3[234]$/.test(fm.epsg)&&Math.abs(fm.dx-fm.dy)<1e-6?fm:null;
+  const epsg=al?al.epsg:'EPSG:326'+zoneOf(lon),[E,N]=toUTM(lat,lon,epsg);
+  let cell=num($('cellsz').value)||(isFinite(fine)?Math.max(al?al.dx:5,fine):15);
+  const cap=isTouch?7e6:2e7;if((2*R/cell)**2>cap){cell=Math.ceil(2*R/Math.sqrt(cap));if(al)cell=Math.ceil(cell/al.dx)*al.dx}
+  const n=Math.ceil(R/cell)+2,Wd=2*n+1,Hd=Wd;let E0=E-(n+0.5)*cell,N0=N+(n+0.5)*cell,cxg=n+0.5,cyg=n+0.5;
+  if(al&&Math.abs(cell/al.dx-Math.round(cell/al.dx))<1e-6){E0=al.x0+(Math.floor((E-al.x0)/cell)-n)*cell;N0=al.y0-(Math.floor((al.y0-N)/cell)-n)*cell;cxg=(E-E0)/cell;cyg=(N0-N)/cell}
+  const G={E0,N0,cell,Wd,Hd,epsg,grid:al?'dem':'utm'};
   // convergenza: azimut griglia = azimut geografico - convergenza
   const nn=dest(lat,lon,0,1000),[En,Nn]=toUTM(nn[0],nn[1],epsg),conv=deg(Math.atan2(En-E,Nn-N));
   const{dem,src}=await fillGrid(G,st);
   st('Calcolo intervisibilità…',0.3);
-  const out=await runWorker({dem,Wd,Hd,cx:n+0.5,cy:n+0.5,cell,hA,hT,start:omni?0:az-bwT/2+conv,bw:bwT,main0:side,main1:side+bw,R,k},f=>setBar('runBar',0.3+0.65*f));
+  const out=await runWorker({dem,Wd,Hd,cx:cxg,cy:cyg,cell,hA,hT,start:omni?0:az-bwT/2+conv,bw:bwT,main0:side,main1:side+bw,R,k},f=>setBar('runBar',0.3+0.65*f));
   if(!isFinite(out.z0))throw new Error('quota dell\'antenna non disponibile nel DEM');
   const col='#00b050';let nv=0,nm=0,nt=0,nl=0;for(const v of out.vis){if(v===2)nv++;if(v===4)nl++;if(v===3)nm++;if(v)nt++}const miss=nt?nm/nt:0;
   const name=$('name').value.trim()||$('cgi').value.trim()||('Cella '+(results.length+1));
@@ -1431,7 +1434,7 @@ $('btnRun').onclick=async()=>{
   for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}o.sel=false}r.cur=true;
   drawResult(r);results.push(r);if(autoSave())saveResult(r);renderList();
   if(miss>0.001)diag(`Attenzione: manca il DEM per il ${(miss*100).toFixed(1)}% dell'area (tratteggio grigio). Lì e dietro quelle zone il risultato non è affidabile: collegati alla rete o scarica la regione confinante.`,12000);
-  st(`${miss>0.001?'⚠ DEM mancante '+(miss*100).toFixed(1)+'% · ':''}Fatto: ${r.area.toFixed(2)} km² in vista${side?' + '+r.areaL.toFixed(2)+' km² nei lobi laterali':''} · celle ${cell} m · quota antenna ${r.z0.toFixed(0)} m s.l.m. · DEM: ${src.join(', ')}${decMode.c?' · ⚠ lettura DEM tramite canvas ('+decMode.c+' tasselli): su iPhone può essere alterata':decMode.d?' · lettura DEM diretta':''}`,1);
+  st(`${miss>0.001?'⚠ DEM mancante '+(miss*100).toFixed(1)+'% · ':''}Fatto: ${r.area.toFixed(2)} km² in vista${side?' + '+r.areaL.toFixed(2)+' km² nei lobi laterali':''} · celle ${cell} m${G.grid==='dem'?' sulla griglia del DEM ('+(CRS_LABEL[epsg]||epsg)+')':''} · quota antenna ${r.z0.toFixed(0)} m s.l.m. · DEM: ${src.join(', ')}${decMode.c?' · ⚠ lettura DEM tramite canvas ('+decMode.c+' tasselli): su iPhone può essere alterata':decMode.d?' · lettura DEM diretta':''}`,1);
   go(4);showMap(true);
  }catch(e){st('Errore: '+e.message)}
  finally{running=false;$('btnRun').disabled=false;$('next').disabled=false}
@@ -1859,7 +1862,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.2.0';
+const APP_VER='2.2.1';
 try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
  $('btnOpt').onclick=()=>{showMap(true);upd();shareFill();$('optAuto').checked=autoSave();$('optKeep').value=LS.get('tas-keep')||'0';$('optVer').textContent='Versione '+APP_VER;$('optDlg').showModal()};
