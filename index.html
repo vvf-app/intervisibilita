@@ -30,7 +30,7 @@ input,select,textarea{width:100%;font-size:16px;padding:8px;border:1px solid #bb
 textarea{height:64px;font-size:13px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .row3{display:grid;grid-template-columns:.7fr 1fr 1.15fr;gap:8px}
-.sw.sw4{grid-template-columns:repeat(4,1fr)}.sw4 button{font-size:13px;padding-left:2px;padding-right:2px}
+.sw.sw4{grid-template-columns:repeat(4,1fr)}#optTabs{margin:4px 0 10px}#optDlg .sw button:focus{outline:none}.optP{min-height:230px}#optDlg .optP h2:first-child{margin-top:4px}.sw4 button{font-size:13px;padding-left:2px;padding-right:2px}
 .crd{margin-top:8px}.dms{display:grid;grid-template-columns:auto 1fr auto 1fr auto 1.4fr auto;gap:6px 4px;align-items:center}.dms em{font-style:normal;font-weight:700;color:var(--mut)}.dms span{font-size:13px;font-weight:600;color:var(--mut)}
 .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .btn{display:block;width:100%;min-height:44px;margin-top:8px;border:0;border-radius:8px;font-size:15px;font-weight:600;background:var(--red);color:#fff;cursor:pointer}
@@ -556,22 +556,31 @@ Calcolo: rete regolare in UTM, raggi dall'antenna a ogni cella (tipo viewshed di
 <button class="btn sec" id="histClr">Svuota archivio</button>
 <div class="dlgfoot"><button class="btn" id="histOk" type="button" autofocus>Chiudi</button></div></div></dialog>
 <dialog id="optDlg"><div class="in"><h3>Opzioni</h3>
-<h2>Aspetto</h2>
+<div class="sw sw4" id="optTabs"><button type="button" data-p="a">Aspetto</button><button type="button" data-p="r">Archivio</button><button type="button" data-p="c">Condividi</button><button type="button" data-p="i">Info</button></div>
+<div class="optP" data-p="a">
+<h2>Tema</h2>
 <div class="sw sw3" id="themeSw"><button type="button" data-t="auto">Automatico</button><button type="button" data-t="light">Chiaro</button><button type="button" data-t="dark">Scuro</button></div>
 <p class="note">Automatico segue il tema chiaro o scuro impostato sul telefono o sul computer. Lo scuro è più comodo di notte e consuma meno batteria.</p>
+</div>
+<div class="optP" data-p="r" hidden>
 <h2>Archivio calcoli</h2>
 <label class="chk"><input type="checkbox" id="optAuto"> Salva in automatico ogni calcolo nell'archivio</label>
 <p class="note">Se lo spegni, nel lavoro attuale trovi il tasto «Salva» su ogni calcolo.</p>
 <label for="optKeep">Cancella dall'archivio i calcoli più vecchi di</label>
 <select id="optKeep"><option value="0">Mai</option><option value="30">30 giorni</option><option value="90">90 giorni</option><option value="365">1 anno</option></select>
+</div>
+<div class="optP" data-p="c" hidden>
 <h2>Condividi l'app</h2>
 <div class="shareBox"><canvas id="qrCv" width="264" height="264"></canvas><div><div class="k" id="appUrl"></div>
 <button class="btn sec sm" id="shLink">Condividi il link</button><button class="btn sec sm" id="shPdf">Guida PDF con QR code</button></div></div>
 <p class="note">Fai inquadrare il QR code a un collega, oppure stampa la guida: ci sono i passaggi per iPhone e Android.</p>
+</div>
+<div class="optP" data-p="i" hidden>
 <h2>Informazioni</h2>
 <div class="about"><b>TAS · Intervisibilità</b><br>Ideata e realizzata da <b>Vigile del fuoco Santucci Paolo</b><br>© 2026 Santucci Paolo · Tutti i diritti riservati<br>Contatti: <a href="mailto:paolo.santucci@vigilfuoco.it">paolo.santucci@vigilfuoco.it</a></div>
 <p class="note">Strumento di supporto per l'intervisibilità speditiva. I risultati vanno sempre verificati dall'operatore TAS.</p>
 <p class="note" id="optVer"></p>
+</div>
 <button class="btn" id="optOk" type="button">Chiudi</button></div></dialog>
 <dialog id="msgDlg"><div class="in"><h3 id="msgT"></h3><div id="msgB" style="font-size:14px;white-space:pre-line"></div><button class="btn" id="msgOk">Ho capito</button></div></dialog>
 <dialog id="dlg"><div class="in">
@@ -1317,6 +1326,7 @@ function updPos(fly,src){
 }
 $('pos').onchange=()=>{manualMoved();updPos(true)};
 setCrd(crdType);
+{const t=$('optTabs'),show=k=>{for(const b of t.children)b.classList.toggle('on',b.dataset.p===k);document.querySelectorAll('#optDlg .optP').forEach(d=>d.hidden=d.dataset.p!==k)};show('a');t.onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.p)};$('btnOpt').addEventListener('click',()=>show('a'))}
 $('crdSw').onclick=e=>{const b=e.target.closest('button');if(b)setCrd(b.dataset.c)};
 for(const id of['ddLat','ddLon','dmLatG','dmLatM','dmLatS','dmLonG','dmLonM','dmLonS','utZ','utE','utN','mgI']){const el=$(id);
  el.addEventListener('change',crdChanged);
@@ -1337,7 +1347,9 @@ map.on('click',e=>{
  L.popup().setLatLng(p).setContent(h).openOn(map);
 });
 const gps=()=>{if(!navigator.geolocation)return diag('Posizione non disponibile',4000);
- navigator.geolocation.getCurrentPosition(q=>{const ll=[q.coords.latitude,q.coords.longitude];if(meMk)meMk.remove();meMk=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#0a6cff',fillOpacity:1}).addTo(map).bindTooltip('Tu: '+fmtUTM(ll[0],ll[1]));map.setView(ll,Math.max(map.getZoom(),14));showMap(true)},er=>diag('Posizione non disponibile: '+er.message,5000),{enableHighAccuracy:true,timeout:15000})};
+ navigator.geolocation.getCurrentPosition(q=>{const ll=[q.coords.latitude,q.coords.longitude];if(meMk)meMk.remove();const on=results.filter(r=>r.on&&r.kind!=='ov'&&r.at),lines=on.map(r=>{const v=r.at(ll[0],ll[1]),d=distLL(r.lat,r.lon,ll[0],ll[1])/1000,km=d.toFixed(1).replace('.',',')+' km dall\'antenna';
+   return`${on.length>1?esc(r.name)+': ':''}${v===2?'<b style="color:#00a040">IN VISTA</b>':v===4?'<b style="color:#e01b1b">in vista (lobo laterale)</b>':v===1?'<b>non in vista</b>':v===3?'DEM mancante':'fuori dal lobo'} · ${km}`});
+  meMk=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#0a6cff',fillOpacity:1}).addTo(map).bindTooltip((lines.length?lines.join('<br>')+'<br>':'')+'<span style="opacity:.75">Tu: '+fmtUTM(ll[0],ll[1])+'</span>',{permanent:!!lines.length,direction:'top',offset:[0,-8]});map.setView(ll,Math.max(map.getZoom(),14));showMap(true)},er=>diag('Posizione non disponibile: '+er.message,5000),{enableHighAccuracy:true,timeout:15000})};
 
 // =================== DEM: riempimento griglia di lavoro ===================
 const tileMem=new Map();
@@ -1417,21 +1429,28 @@ async function fillGrid(G,st){
 // =================== worker viewshed ===================
 const WORKER=`self.onmessage=e=>{
  // linea di vista diretta dall'antenna al centro di ogni cella (come Global Mapper)
- const{dem,Wz,Hz,ox,oy,Wd,Hd,cx,cy,cell,hA,hT,start,bw,R,k,main0,main1}=e.data;
+ const{dem,Wz,Hz,ox,oy,Wd,Hd,cx,cy,cell,hA,hT,start,bw,R,k,main0,main1,w0=0,nw=1}=e.data;
  const el=(x,y)=>{x-=0.5;y-=0.5;if(x<0)x=0;if(y<0)y=0;if(x>Wz-1.001)x=Wz-1.001;if(y>Hz-1.001)y=Hz-1.001;const i=x|0,j=y|0,fx=x-i,fy=y-j,q=j*Wz+i;return(dem[q]*(1-fx)+dem[q+1]*fx)*(1-fy)+(dem[q+Wz]*(1-fx)+dem[q+Wz+1]*fx)*fy};
  const ax=cx+ox,ay=cy+oy,z0=el(ax,ay),h0=z0+hA,Re=k>0?6371000*k:Infinity,vis=new Uint8Array(Wd*Hd),Rp=R/cell,R2=Rp*Rp,full=bw>=360;
- for(let j=0;j<Hd;j++){const ty=j+0.5-cy;if(Math.abs(ty)>Rp+1)continue;
+ for(let j=w0;j<Hd;j+=nw){const ty=j+0.5-cy;if(Math.abs(ty)>Rp+1)continue;
   for(let i=0;i<Wd;i++){const tx=i+0.5-cx,dp2=tx*tx+ty*ty;if(dp2>R2||dp2<1e-9)continue;
    let off=0;if(!full){off=(((Math.atan2(tx,-ty)*180/Math.PI-start)%360)+360)%360;if(off>bw)continue}
    const dp=Math.sqrt(dp2),d=dp*cell,zt=el(ax+tx,ay+ty);if(zt!==zt){vis[j*Wd+i]=3;continue}
    const at=(zt+hT-d*d/(2*Re)-h0)/d,ux=tx/dp,uy=ty/dp;let mx=-Infinity,bad=false;
    for(let s=1;s<dp;s+=(s<100?1:2)){const z=el(ax+ux*s,ay+uy*s);if(z!==z){bad=true;break}const ds=s*cell,a=(z-ds*ds/(2*Re)-h0)/ds;if(a>mx){mx=a;if(mx>at)break}}
    vis[j*Wd+i]=bad?3:at>=mx?((main0==null||(off>=main0&&off<=main1))?2:4):1}
-  if(j%40===0)postMessage({p:j/Hd})}
+  if((j-w0)%(40*nw)===0)postMessage({p:j/Hd})}
  postMessage({vis,z0},[vis.buffer]);
 };`;
 const workerURL=URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'}));
-const runWorker=(msg,onp)=>new Promise((res,rej)=>{const w=new Worker(workerURL);w.onmessage=e=>{if(e.data.vis){w.terminate();res(e.data)}else onp(e.data.p)};w.onerror=e=>{w.terminate();rej(new Error(e.message||'errore calcolo'))};w.postMessage(msg,[msg.dem.buffer])});
+// il calcolo si divide su più processori del telefono (righe alternate), poi si ricompone
+const NW=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
+const runWorker=(msg,onp)=>new Promise((res,rej)=>{const n=msg.bw>0?NW:1,ws=[],pr=new Array(n).fill(0),parts=[];let left=n,dead=false;
+ const kill=()=>{dead=true;ws.forEach(w=>w.terminate())};
+ for(let w=0;w<n;w++){const wk=new Worker(workerURL);ws.push(wk);
+  wk.onmessage=e=>{if(dead)return;if(e.data.vis){parts[w]=e.data;wk.terminate();if(--left===0){const{Wd,Hd}=msg,vis=parts[0].vis;for(let q=1;q<n;q++){const v=parts[q].vis;for(let j=q;j<Hd;j+=n)vis.set(v.subarray(j*Wd,(j+1)*Wd),j*Wd)}res({vis,z0:parts[0].z0})}}else{pr[w]=e.data.p;onp(pr.reduce((a,b)=>a+b,0)/n)}};
+  wk.onerror=e=>{if(dead)return;kill();rej(new Error(e.message||'errore calcolo'))};
+  const d=w===n-1?msg.dem:msg.dem.slice();wk.postMessage({...msg,dem:d,w0:w,nw:n},[d.buffer])}});
 
 // =================== calcolo ===================
 const LATCOL='#e01b1b';
@@ -1465,20 +1484,24 @@ $('btnRun').onclick=async()=>{
   const out=await runWorker({dem,Wz:Gz.Wd,Hz:Gz.Hd,ox:(E0-Gz.E0)/cell,oy:(Gz.N0-N0)/cell,Wd,Hd,cx:cxg,cy:cyg,cell,hA,hT,start:omni?0:az-bwT/2+conv,bw:bwT,main0:side,main1:side+bw,R,k},f=>setBar('runBar',0.3+0.65*f));
   if(!isFinite(out.z0))throw new Error('quota dell\'antenna non disponibile nel DEM');
   const col='#00b050';let nv=0,nm=0,nt=0,nl=0;for(const v of out.vis){if(v===2)nv++;if(v===4)nl++;if(v===3)nm++;if(v)nt++}const miss=nt?nm/nt:0;
+  // lobi laterali divisi per lato (sinistro = senso antiorario guardando lungo l'azimut)
+  let nlS=0,nlD=0;if(side&&nl){const st0=omni?0:az-bwT/2+conv;for(let j=0;j<Hd;j++)for(let i=0;i<Wd;i++){if(out.vis[j*Wd+i]!==4)continue;const off=(((Math.atan2(i+0.5-cxg,-(j+0.5-cyg))*180/Math.PI-st0)%360)+360)%360;off<side?nlS++:nlD++}}
   const name=$('name').value.trim()||$('cgi').value.trim()||('Cella '+(results.length+1));
-  const r={miss,name,cgi:$('cgi').value.trim(),lat,lon,az,bw,side,R,hA,hT,k,conv,src,areaL:nl*cell*cell/1e6,z0:out.z0,G,vis:out.vis,col,area:nv*cell*cell/1e6,on:true,date:new Date()};
+  const r={miss,name,cgi:$('cgi').value.trim(),lat,lon,az,bw,side,R,hA,hT,k,conv,src,areaL:nl*cell*cell/1e6,areaLs:side?[nlS*cell*cell/1e6,nlD*cell*cell/1e6]:null,cell:cellMeta(),z0:out.z0,G,vis:out.vis,col,area:nv*cell*cell/1e6,on:true,date:new Date()};
   r.id='r'+Date.now();r.sel=true;attachAt(r);
   for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}o.sel=false}r.cur=true;
   drawResult(r);results.push(r);if(autoSave())saveResult(r);renderList();
   if(miss>0.001)diag(`Attenzione: manca il DEM per il ${(miss*100).toFixed(1)}% dell'area (tratteggio grigio). Lì e dietro quelle zone il risultato non è affidabile: collegati alla rete o scarica la regione confinante.`,12000);
-  st(`${miss>0.001?'⚠ DEM mancante '+(miss*100).toFixed(1)+'% · ':''}Fatto: ${r.area.toFixed(2)} km² in vista${side?' + '+r.areaL.toFixed(2)+' km² nei lobi laterali':''} · celle ${cell} m${G.grid==='dem'?' nel sistema del DEM ('+(CRS_LABEL[epsg]||epsg)+')':''} · quota antenna ${r.z0.toFixed(0)} m s.l.m. · DEM: ${src.join(', ')}${decMode.c?' · ⚠ lettura DEM tramite canvas ('+decMode.c+' tasselli): su iPhone può essere alterata':decMode.d?' · lettura DEM diretta':''}`,1);
+  st(`${miss>0.001?'⚠ DEM mancante '+(miss*100).toFixed(1)+'% · ':''}Fatto: ${r.area.toFixed(2)} km² in vista${side?' + '+r.areaL.toFixed(2)+' km² nei lobi laterali (sinistro '+r.areaLs[0].toFixed(2)+' · destro '+r.areaLs[1].toFixed(2)+')':''} · celle ${cell} m${G.grid==='dem'?' nel sistema del DEM ('+(CRS_LABEL[epsg]||epsg)+')':''} · quota antenna ${r.z0.toFixed(0)} m s.l.m. · DEM: ${src.join(', ')}${decMode.c?' · ⚠ lettura DEM tramite canvas ('+decMode.c+' tasselli): su iPhone può essere alterata':decMode.d?' · lettura DEM diretta':''}`,1);
   go(4);showMap(true);
  }catch(e){st('Errore: '+e.message)}
  finally{running=false;$('btnRun').disabled=false;$('next').disabled=false}
 };
 
 function attachAt(r){const{E0,N0,cell,Wd,Hd,epsg}=r.G;r.at=(la,lo)=>{const[e,n2]=toUTM(la,lo,epsg),i=Math.floor((e-E0)/cell),j=Math.floor((N0-n2)/cell);return i<0||j<0||i>=Wd||j>=Hd?0:r.vis[j*Wd+i]}}
-const RKEYS=['kind','cells','colL','id','name','cgi','lat','lon','az','bw','side','R','hA','hT','k','conv','src','z0','G','vis','col','area','areaL','miss','date'];
+const RKEYS=['kind','cells','colL','id','name','cgi','lat','lon','az','bw','side','R','hA','hT','k','conv','src','z0','G','vis','col','area','areaL','areaLs','cell','miss','date'];
+// dati della cella dall'archivio (operatore, tecnologia, LAC-CI, indirizzo), se la cella viene da lì
+function cellMeta(){const c=selCell;if(!c||!$('cellMode').classList.contains('a'))return null;const o={};if(c.cgi||c.op)o.op=opOf(c);const t=tecOf(c);if(t)o.tec=t;if(c.lac&&c.ci)o.lacci=c.lac+'-'+c.ci;if(c.ind)o.ind=c.ind;return Object.keys(o).length?o:null}
 const autoSave=()=>LS.get('tas-autosave')!=='0';
 function saveResult(r){const o={};for(const k of RKEYS)o[k]=r[k];r.saved=true;idb.put('risultati',o).catch(()=>{})}
 async function pruneHist(){const d=+(LS.get('tas-keep')||0);if(!d)return;const lim=Date.now()-d*864e5;for(const r of results.filter(r=>r.saved&&r.date<lim)){await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}}renderList()}
@@ -1726,7 +1749,9 @@ function tagOk(){const v=tagVals(),m=[];if($('omni').checked){}else{
  const rk=num($('rng').value);const rErr=!(rk>0&&rk<=40)?'Raggio del lobo non valido (da 0,1 a 40 km). ':'';
  $('azErr').textContent=rErr+(m.length?'Inserisci '+m.join(' e ')+' dal tagliandino (oppure spunta "Azimut non indicato")':'');return!m.length&&!rErr}
 $('angMode').onclick=e=>{const b=e.target.closest('button');if(b)setAngMode(b.dataset.m)};
-$('sideOn').onchange=()=>{$('sideBox').hidden=!$('sideOn').checked;angInfo()};
+$('sideOn').onchange=()=>{$('sideBox').hidden=!$('sideOn').checked;store.set('f_sideOn',$('sideOn').checked?'1':'0');angInfo()};
+$('sideDeg').addEventListener('change',()=>store.set('f_sideDeg',$('sideDeg').value));
+{const a=store.get('f_sideOn'),b=store.get('f_sideDeg');if(b!==null&&b!=='')$('sideDeg').value=b;if(a==='1'){$('sideOn').checked=true;$('sideBox').hidden=false}}
 ['angA','angB','sideDeg','az','bw'].forEach(k=>$(k).addEventListener('input',angInfo));$('omni').addEventListener('change',angInfo);
 ['az','bw','omni','angA','angB','rng'].forEach(k=>$(k).addEventListener('input',()=>{if($('azErr').textContent)tagOk()}));
 function sumCell(){const p=parsePos($('pos').value);$('cellSum').textContent=p?`Cella: ${$('name').value||$('cgi').value||'senza nome'} · ${fmtUTM(p[0],p[1])}`:'Nessuna cella: torna al passo Cella.'}
@@ -1843,13 +1868,13 @@ $('btnPdf').onclick=async()=>{
   y+=7;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(r.name+(r.cgi?'  ('+r.cgi+')':''),10,y);
   y+=2;doc.setFont('helvetica','normal');doc.setFontSize(9.5);
   const [E,N]=toUTM(r.lat,r.lon,r.G.epsg);
-  const rows=r.kind==='ov'?[...r.cells.map((c,ix)=>[`Cella ${ix+1}`,`${c.name} · ${c.bw>=360?'360°':'az '+(+c.az.toFixed(1))+'° apert. '+(+c.bw.toFixed(1))+'°'} · raggio ${c.R/1000} km`]),['Area in vista da tutte',r.area.toFixed(2)+' km quadrati'],...(r.cells.length>2?[['Area da almeno 2',r.areaL.toFixed(2)+' km quadrati']]:[]),['Lobi laterali',r.side?'considerati':'non considerati'],['DEM',r.src.join(', ')]]:[['Coordinate antenna',`${r.lat.toFixed(6)}, ${r.lon.toFixed(6)} (WGS84)`],['UTM '+r.G.epsg.slice(-2)+'N',`E ${E.toFixed(0)}   N ${N.toFixed(0)}`],['Quota suolo antenna',r.z0.toFixed(1)+' m s.l.m.'],
+  const rows=r.kind==='ov'?[...r.cells.map((c,ix)=>[`Cella ${ix+1}`,`${c.name} · ${c.bw>=360?'360°':'az '+(+c.az.toFixed(1))+'° apert. '+(+c.bw.toFixed(1))+'°'} · raggio ${c.R/1000} km`]),['Area in vista da tutte',r.area.toFixed(2)+' km quadrati'],...(r.cells.length>2?[['Area da almeno 2',r.areaL.toFixed(2)+' km quadrati']]:[]),['Lobi laterali',r.side?'considerati':'non considerati'],['DEM',r.src.join(', ')]]:[...(r.cell?[['Cella',[r.cell.op,r.cell.tec,r.cell.lacci?'LAC-CI '+r.cell.lacci:''].filter(Boolean).join(' · ')],...(r.cell.ind?[['Indirizzo sito',r.cell.ind]]:[])]:[]),['Coordinate antenna',`${r.lat.toFixed(6)}, ${r.lon.toFixed(6)} (WGS84)`],['UTM '+r.G.epsg.slice(-2)+'N',`E ${E.toFixed(0)}   N ${N.toFixed(0)}`],['MGRS',llToMgrs(r.lat,r.lon)],['Quota suolo antenna',r.z0.toFixed(1)+' m s.l.m.'],
    ['Azimut / apertura',r.bw>=360?'non indicato (360°)':`${(+r.az.toFixed(1))}° / ${(+r.bw.toFixed(1))}°  (da ${(((r.az-r.bw/2)%360+360)%360).toFixed(0)}° a ${((r.az+r.bw/2)%360).toFixed(0)}°)`],
-   ...(r.side?[['Lobi laterali',`+${r.side}° per lato`]]:[]),['Raggio del lobo',r.R/1000+' km'],['Altezza antenna / ricevitore',`${r.hA} m / ${r.hT} m`],
+   ...(r.side?[['Lobi laterali',`+${r.side}° per lato`+(r.areaLs?`  ·  in vista sinistro ${r.areaLs[0].toFixed(2)}, destro ${r.areaLs[1].toFixed(2)} km quadrati`:'')]]:[]),['Raggio del lobo',r.R/1000+' km'],['Altezza antenna / ricevitore',`${r.hA} m / ${r.hT} m`],
    ['Curvatura terrestre',r.k>0?(r.k>1.3?'sì, rifrazione radio 4/3':r.k>1.1?'sì, rifrazione ottica 7/6':'sì, senza rifrazione'):'no'],
    ['Area in vista',`${r.area.toFixed(2)} km quadrati${r.side?'  +  '+r.areaL.toFixed(2)+' km quadrati nei lobi laterali':''}`],['DEM e passo calcolo',`${r.src.join(', ')} · ${r.G.cell} m`],
    ...(r.miss>0.001?[['ATTENZIONE',`DEM mancante sul ${(r.miss*100).toFixed(1)}% dell'area: risultato non affidabile in quelle zone`]]:[])];
-  for(const[k,v]of rows){y+=5.6;doc.setTextColor(90);doc.text(k,10,y);doc.setTextColor(0);doc.text(String(v),62,y,{maxWidth:138})}
+  const ls=rows.length>11?Math.min(5.6,(277-y)/rows.length):5.6;for(const[k,v]of rows){y+=ls;doc.setTextColor(90);doc.text(k,10,y);doc.setTextColor(0);doc.text(String(v),62,y,{maxWidth:138})}
   doc.setFontSize(7.5);doc.setTextColor(110);
   doc.text('Stima speditiva della visibilità radio diretta dall\'antenna (calcolo viewshed su DEM). Il telefono può agganciare la cella anche per riflessione o diffrazione fuori dalle zone colorate. Azimut e apertura dal tagliandino dell\'operatore.',10,279,{maxWidth:190});
   doc.setDrawColor(200);doc.setLineWidth(.2);doc.line(10,286,200,286);doc.setFontSize(7);doc.setTextColor(120);
@@ -1906,7 +1931,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.3.5';
+const APP_VER='2.4.1';
 try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
  $('btnOpt').onclick=()=>{showMap(true);upd();shareFill();$('optAuto').checked=autoSave();$('optKeep').value=LS.get('tas-keep')||'0';$('optVer').textContent='Versione '+APP_VER;$('optDlg').showModal()};
