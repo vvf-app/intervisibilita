@@ -883,7 +883,7 @@ $('demReg').onchange=()=>{$('demReg').dataset.touched='1';renderDemList();drawDe
 let demQt;$('demDelAll').onclick=async e=>{const n=demMetas.length;if(!n)return;if(!confirm2(e.currentTarget,`Tocca di nuovo: elimino ${n} DEM`))return;await idb.clear('demmeta');await idb.clear('demdata');demMem.clear();await refreshDemList();impSt(`Eliminati ${n} DEM.`)};
 $('demQ').oninput=()=>{renderDemList();clearTimeout(demQt);demQt=setTimeout(()=>{drawDemLayer();fitTo(demDrawn.flatMap(polyOf))},400)};
 $('demList').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.g){d.open?demOpen.add(d.dataset.g):demOpen.delete(d.dataset.g)}},true);
-const confirm2=(b,txt)=>{if(b.dataset.c==='1'){clearTimeout(b._ct);b.dataset.c='';b.classList.remove('armed');if(b._o!=null)b.textContent=b._o;return true}b._o=b.textContent;b.dataset.c='1';b.classList.add('armed');b.textContent=txt;b._ct=setTimeout(()=>{b.dataset.c='';b.classList.remove('armed');b.textContent=b._o},4000);return false};
+const confirm2=(b,txt)=>{if(b.dataset.c==='1'){clearTimeout(b._ct);b.dataset.c='';b.classList.remove('armed');if(b._o!=null)b.innerHTML=b._o;return true}b._o=b.innerHTML;b.dataset.c='1';b.classList.add('armed');b.textContent=txt;b._ct=setTimeout(()=>{b.dataset.c='';b.classList.remove('armed');b.innerHTML=b._o},4000);return false};
 $('demList').onclick=async e=>{const b=e.target.closest('[data-dt],[data-dv],[data-dd],[data-gd],[data-more]');if(!b)return;e.preventDefault();
  if(b.dataset.dt){demDet=demDet===b.dataset.dt?null:b.dataset.dt;return renderDemList()}
  if(b.dataset.more){demMore[b.dataset.more]=(demMore[b.dataset.more]||1)+1;demOpen.add(b.dataset.more);return renderDemList()}
@@ -1383,15 +1383,18 @@ async function fillGrid(G,st){
 
 // =================== worker viewshed ===================
 const WORKER=`self.onmessage=e=>{
- const{dem,Wd,Hd,cx,cy,cell,hA,hT,start,bw,R,k,main0,main1}=e.data;
- const el=(x,y)=>{x-=0.5;y-=0.5;if(x<0)x=0;if(y<0)y=0;if(x>Wd-1.001)x=Wd-1.001;if(y>Hd-1.001)y=Hd-1.001;const i=x|0,j=y|0,fx=x-i,fy=y-j,q=j*Wd+i;return(dem[q]*(1-fx)+dem[q+1]*fx)*(1-fy)+(dem[q+Wd]*(1-fx)+dem[q+Wd+1]*fx)*fy};
- const z0=el(cx,cy),h0=z0+hA,Re=k>0?6371000*k:Infinity,vis=new Uint8Array(Wd*Hd);
- const Rpx=R/cell,nR=Math.max(8,Math.ceil(2*Math.PI*Rpx*1.6*bw/360)),st=0.5,nS=Math.floor(Rpx/st);
- for(let r=0;r<nR;r++){const off=bw*(r+0.5)/nR,main=main0==null||(off>=main0&&off<=main1),a=(start+off)*Math.PI/180,dx=Math.sin(a),dy=-Math.cos(a);let mx=-Infinity,lost=false;
-  for(let s=1;s<=nS;s++){const x=cx+dx*s*st,y=cy+dy*s*st;if(x<0||y<0||x>=Wd||y>=Hd)break;const z=el(x,y);if(z!==z||lost){lost=true;const q=(y|0)*Wd+(x|0);if(!vis[q])vis[q]=3;continue}
-   const d=s*st*cell,c=d*d/(2*Re),sT=(z+hT-c-h0)/d,sG=(z-c-h0)/d,q=(y|0)*Wd+(x|0);
-   if(sT>=mx)vis[q]=main?2:(vis[q]===2?2:4);else if(!vis[q])vis[q]=1;if(sG>mx)mx=sG}
-  if(r%300===0)postMessage({p:r/nR})}
+ // linea di vista diretta dall'antenna al centro di ogni cella (come Global Mapper)
+ const{dem,Wz,Hz,ox,oy,Wd,Hd,cx,cy,cell,hA,hT,start,bw,R,k,main0,main1}=e.data;
+ const el=(x,y)=>{x-=0.5;y-=0.5;if(x<0)x=0;if(y<0)y=0;if(x>Wz-1.001)x=Wz-1.001;if(y>Hz-1.001)y=Hz-1.001;const i=x|0,j=y|0,fx=x-i,fy=y-j,q=j*Wz+i;return(dem[q]*(1-fx)+dem[q+1]*fx)*(1-fy)+(dem[q+Wz]*(1-fx)+dem[q+Wz+1]*fx)*fy};
+ const ax=cx+ox,ay=cy+oy,z0=el(ax,ay),h0=z0+hA,Re=k>0?6371000*k:Infinity,vis=new Uint8Array(Wd*Hd),Rp=R/cell,R2=Rp*Rp,full=bw>=360;
+ for(let j=0;j<Hd;j++){const ty=j+0.5-cy;if(Math.abs(ty)>Rp+1)continue;
+  for(let i=0;i<Wd;i++){const tx=i+0.5-cx,dp2=tx*tx+ty*ty;if(dp2>R2||dp2<1e-9)continue;
+   let off=0;if(!full){off=(((Math.atan2(tx,-ty)*180/Math.PI-start)%360)+360)%360;if(off>bw)continue}
+   const dp=Math.sqrt(dp2),d=dp*cell,zt=el(ax+tx,ay+ty);if(zt!==zt){vis[j*Wd+i]=3;continue}
+   const at=(zt+hT-d*d/(2*Re)-h0)/d,ux=tx/dp,uy=ty/dp;let mx=-Infinity,bad=false;
+   for(let s=1;s<dp;s+=(s<100?1:2)){const z=el(ax+ux*s,ay+uy*s);if(z!==z){bad=true;break}const ds=s*cell,a=(z-ds*ds/(2*Re)-h0)/ds;if(a>mx){mx=a;if(mx>at)break}}
+   vis[j*Wd+i]=bad?3:at>=mx?((main0==null||(off>=main0&&off<=main1))?2:4):1}
+  if(j%40===0)postMessage({p:j/Hd})}
  postMessage({vis,z0},[vis.buffer]);
 };`;
 const workerURL=URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'}));
@@ -1418,14 +1421,15 @@ $('btnRun').onclick=async()=>{
   const epsg=al?al.epsg:'EPSG:326'+zoneOf(lon),[E,N]=toUTM(lat,lon,epsg);
   let cell=num($('cellsz').value)||(isFinite(fine)?Math.max(al?al.dx:5,fine):15);
   const cap=isTouch?7e6:2e7;if((2*R/cell)**2>cap){cell=Math.ceil(2*R/Math.sqrt(cap));if(al)cell=Math.ceil(cell/al.dx)*al.dx}
-  const n=Math.ceil(R/cell)+2,Wd=2*n+1,Hd=Wd;let E0=E-(n+0.5)*cell,N0=N+(n+0.5)*cell,cxg=n+0.5,cyg=n+0.5;
-  if(al&&Math.abs(cell/al.dx-Math.round(cell/al.dx))<1e-6){E0=al.x0+(Math.floor((E-al.x0)/cell)-n)*cell;N0=al.y0-(Math.floor((al.y0-N)/cell)-n)*cell;cxg=(E-E0)/cell;cyg=(N0-N)/cell}
+  const n=Math.ceil(R/cell)+2,Wd=2*n,Hd=Wd,E0=E-n*cell,N0=N+n*cell,cxg=n,cyg=n;// antenna sullo spigolo centrale, come Global Mapper
   const G={E0,N0,cell,Wd,Hd,epsg,grid:al?'dem':'utm'};
+  // griglia delle quote: allineata ai pixel del tuo DEM (lette senza ricampionare), altrimenti uguale a quella del risultato
+  let Gz=G;if(al&&Math.abs(cell-al.dx)<1e-6){const m=n+2,zE=al.x0+(Math.floor((E-al.x0)/cell)-m)*cell,zN=al.y0-(Math.floor((al.y0-N)/cell)-m)*cell;Gz={E0:zE,N0:zN,cell,Wd:2*m+2,Hd:2*m+2,epsg}}
   // convergenza: azimut griglia = azimut geografico - convergenza
   const nn=dest(lat,lon,0,1000),[En,Nn]=toUTM(nn[0],nn[1],epsg),conv=deg(Math.atan2(En-E,Nn-N));
-  const{dem,src}=await fillGrid(G,st);
+  const{dem,src}=await fillGrid(Gz,st);
   st('Calcolo intervisibilità…',0.3);
-  const out=await runWorker({dem,Wd,Hd,cx:cxg,cy:cyg,cell,hA,hT,start:omni?0:az-bwT/2+conv,bw:bwT,main0:side,main1:side+bw,R,k},f=>setBar('runBar',0.3+0.65*f));
+  const out=await runWorker({dem,Wz:Gz.Wd,Hz:Gz.Hd,ox:(E0-Gz.E0)/cell,oy:(Gz.N0-N0)/cell,Wd,Hd,cx:cxg,cy:cyg,cell,hA,hT,start:omni?0:az-bwT/2+conv,bw:bwT,main0:side,main1:side+bw,R,k},f=>setBar('runBar',0.3+0.65*f));
   if(!isFinite(out.z0))throw new Error('quota dell\'antenna non disponibile nel DEM');
   const col='#00b050';let nv=0,nm=0,nt=0,nl=0;for(const v of out.vis){if(v===2)nv++;if(v===4)nl++;if(v===3)nm++;if(v)nt++}const miss=nt?nm/nt:0;
   const name=$('name').value.trim()||$('cgi').value.trim()||('Cella '+(results.length+1));
@@ -1434,7 +1438,7 @@ $('btnRun').onclick=async()=>{
   for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}o.sel=false}r.cur=true;
   drawResult(r);results.push(r);if(autoSave())saveResult(r);renderList();
   if(miss>0.001)diag(`Attenzione: manca il DEM per il ${(miss*100).toFixed(1)}% dell'area (tratteggio grigio). Lì e dietro quelle zone il risultato non è affidabile: collegati alla rete o scarica la regione confinante.`,12000);
-  st(`${miss>0.001?'⚠ DEM mancante '+(miss*100).toFixed(1)+'% · ':''}Fatto: ${r.area.toFixed(2)} km² in vista${side?' + '+r.areaL.toFixed(2)+' km² nei lobi laterali':''} · celle ${cell} m${G.grid==='dem'?' sulla griglia del DEM ('+(CRS_LABEL[epsg]||epsg)+')':''} · quota antenna ${r.z0.toFixed(0)} m s.l.m. · DEM: ${src.join(', ')}${decMode.c?' · ⚠ lettura DEM tramite canvas ('+decMode.c+' tasselli): su iPhone può essere alterata':decMode.d?' · lettura DEM diretta':''}`,1);
+  st(`${miss>0.001?'⚠ DEM mancante '+(miss*100).toFixed(1)+'% · ':''}Fatto: ${r.area.toFixed(2)} km² in vista${side?' + '+r.areaL.toFixed(2)+' km² nei lobi laterali':''} · celle ${cell} m${G.grid==='dem'?' nel sistema del DEM ('+(CRS_LABEL[epsg]||epsg)+')':''} · quota antenna ${r.z0.toFixed(0)} m s.l.m. · DEM: ${src.join(', ')}${decMode.c?' · ⚠ lettura DEM tramite canvas ('+decMode.c+' tasselli): su iPhone può essere alterata':decMode.d?' · lettura DEM diretta':''}`,1);
   go(4);showMap(true);
  }catch(e){st('Errore: '+e.message)}
  finally{running=false;$('btnRun').disabled=false;$('next').disabled=false}
@@ -1505,7 +1509,7 @@ function regIdxAt(la,lo){if(!REGPOLY)return -1;for(let i=0;i<REG.length;i++){con
 $('hist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.h!==undefined){const r=results[+b.dataset.h];const ri=regIdxAt(r.lat,r.lon);if(ri>=0&&String(ri)!==$('reg').value){$('reg').value=String(ri);selReg(false)}
   for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}}r.cur=true;r.sel=true;$('histDlg').close();go(hasReg()?4:1);if(!r.grp)drawResult(r);else{r.on=true;r.grp.addTo(map);map.fitBounds(r.grp.getLayers()[1].getBounds(),{padding:[20,20]})}renderList();setBig(false);showMap(true);return}
- if(b.dataset.x!==undefined){if(!confirm2(b,'?'))return;const r=results[+b.dataset.x];await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}renderList()}});
+ if(b.dataset.x!==undefined){if(!confirm2(b,'Elimina?'))return;const r=results[+b.dataset.x];await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}renderList()}});
 $('histQ').addEventListener('input',()=>renderList());
 $('histClr').onclick=async e=>{if(!confirm2(e.target,'Conferma: svuota archivio'))return;for(const r of results.filter(r=>r.saved)){await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}}renderList()};
 $('curClr').onclick=e=>{if(results.some(r=>r.cur&&!r.saved)&&!confirm2(e.target,'Ci sono calcoli non salvati: conferma'))return;for(const r of results.filter(r=>r.cur)){r.grp&&r.grp.remove();r.grp=null;r.on=false;r.cur=false;r.sel=false;if(!r.saved)results.splice(results.indexOf(r),1)}renderList()};
@@ -1862,7 +1866,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.2.1';
+const APP_VER='2.3.0';
 try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
  $('btnOpt').onclick=()=>{showMap(true);upd();shareFill();$('optAuto').checked=autoSave();$('optKeep').value=LS.get('tas-keep')||'0';$('optVer').textContent='Versione '+APP_VER;$('optDlg').showModal()};
