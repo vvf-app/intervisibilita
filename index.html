@@ -459,7 +459,7 @@ i.ich.op{transform:rotate(90deg)}
 <section>
 <h2>Lavoro attuale</h2>
 <div id="list"><div class="note">Nessun calcolo ancora.</div></div>
-<div class="btns"><button class="btn sec" data-go="2">+ Altra cella</button><button class="btn sec" id="btnHist2">Dall'archivio</button></div>
+<div class="btns"><button class="btn sec" id="btnNewCell">+ Altra cella</button><button class="btn sec" id="btnHist2">Dall'archivio</button></div>
 <button class="btn sec" id="curClr" hidden>Svuota lavoro attuale</button>
 <div class="card ovc" id="ovBox"><b>Sovrapposizione di più celle</b><br><span class="k">Spunta ☑ almeno 2 calcoli del lavoro attuale (quelli vecchi riportali dall'archivio): l'app mostra dove le zone in vista coincidono, cioè l'area più probabile.</span>
 <label class="chk"><input type="checkbox" id="ovLat"> Considera anche i lobi laterali</label>
@@ -1241,9 +1241,16 @@ function useCell(c){selCell=c;
  applySuggest(c);
  $('hits').innerHTML='';$('q').value='';updPos(true);renderCard();try{drawCellLayer()}catch{}
 }
-$('btnClrCell').onclick=e=>{if(!confirm2(e.currentTarget,'Elimina?'))return;
+function clearCell(){
  $('pos').value='';$('name').value='';$('cgi').value='';editCell=null;$('crdIn').querySelectorAll('input').forEach(i=>i.value='');
- $('roBox').innerHTML='';$('posUtm').textContent='';if(srbMk){srbMk.remove();srbMk=null}$('btnClrCell').hidden=true;try{sumCell()}catch{}try{angInfo()}catch{}};
+ $('roBox').innerHTML='';$('posUtm').textContent='';if(srbMk){srbMk.remove();srbMk=null}$('btnClrCell').hidden=true;try{sumCell()}catch{}try{angInfo()}catch{}}
+$('btnClrCell').onclick=e=>{if(!confirm2(e.currentTarget,'Elimina?'))return;clearCell()};
+// nuova cella: si riparte puliti (cella e valori del tagliandino), restano raggio, ricevitore, lobi laterali e parametri
+$('btnNewCell').onclick=()=>{const arch=$('cellMode').classList.contains('a')&&!$('cellMode').classList.contains('m');
+ selCell=null;clearCell();$('q').value='';$('hits').innerHTML='';
+ $('az').value='';$('bw').value='';$('angA').value='';$('angB').value='';$('omni').checked=false;$('azErr').textContent='';$('azHint').textContent='';if(arch)$('hA').value='';
+ try{renderCard()}catch{}try{drawCellLayer()}catch{}$('bw').value=60;setSug('bw',true);$('angB').value=60;setSug('angB',true);try{angInfo()}catch{}
+ go(2);if(arch)setTimeout(()=>{try{$('q').focus()}catch{}},350)};
 $('btnSaveCell').onclick=()=>{
  const p=parsePos($('pos').value);if(!p){$('posUtm').textContent='Inserisci prima le coordinate o tocca la mappa';return}
  const e=editCell||{},v=tagVals();
@@ -1292,7 +1299,13 @@ const parseTag=()=>{
 
 // =================== posizione SRB ===================
 let picking=false,srbMk=null,meMk=null;
-function manualMoved(){if($('cellMode').classList.contains('m')&&!editCell&&selCell){selCell=null;$('cgi').value=''}}
+// cella dell'archivio spostata a mano: entro 30 m resta quella cella (correzione), oltre non lo è più e perde i dati dell'archivio
+const MOVE_MAX=30;
+function manualMoved(){if(!$('cellMode').classList.contains('m')||editCell||!selCell)return;const p=parsePos($('pos').value);if(!p)return;
+ const d=distLL(selCell.lat,selCell.lon,p[0],p[1]),nm=selCell.nome||selCell.cgi||'dell\'archivio';
+ if(d<=MOVE_MAX){diag(`Spostata di ${d.toFixed(0)} m: resta la cella ${nm}`,3500);return}
+ selCell=null;$('cgi').value='';$('name').value='';$('azHint').textContent='';try{renderCard()}catch{}try{drawCellLayer()}catch{}
+ diag(`Spostata di ${d<1000?d.toFixed(0)+' m':(d/1000).toFixed(1).replace('.',',')+' km'}: non è più la cella ${nm}, tolti nome, CGI e dati dell'archivio`,5000)}
 // ---- inserimento coordinate per tipo ----
 function llToMgrs(lat,lon){const z=Math.floor((lon+180)/6)+1,[e,n]=proj4('EPSG:4326','EPSG:326'+z,[lon,lat]);const b=MGRS_B[Math.floor((lat+80)/8)];
  const c=MGRS_C[((z-1)%3)*8+Math.floor(e/1e5)-1],r=MGRS_R[(Math.floor(n/1e5)%20+(z%2===0?5:0))%20];const p5=v=>String(Math.floor(v%1e5)).padStart(5,'0');return`${z}${b} ${c}${r} ${p5(e)} ${p5(n)}`}
@@ -1321,7 +1334,7 @@ function updPos(fly,src){
  const man=$('cellMode').classList.contains('m');
  if(srbMk)srbMk.remove();
  srbMk=L.marker(p,{draggable:man,autoPan:true,icon:L.divIcon({className:'antIco'+(man?' drag':''),html:'<span></span>',iconSize:[man?34:20,man?34:20],iconAnchor:[man?17:10,man?17:10]})}).addTo(map).bindTooltip(man?'Antenna – tieni premuto e trascina per spostarla':'Antenna');
- if(man){srbMk.on('dragstart',()=>srbMk.closeTooltip());srbMk.on('dragend',()=>{manualMoved();const q=srbMk.getLatLng();$('pos').value=q.lat.toFixed(6)+', '+q.lng.toFixed(6);updPos(false);try{angInfo()}catch{}})}
+ if(man){srbMk.on('dragstart',()=>srbMk.closeTooltip());srbMk.on('dragend',()=>{const q=srbMk.getLatLng();$('pos').value=q.lat.toFixed(6)+', '+q.lng.toFixed(6);manualMoved();updPos(false);try{angInfo()}catch{}})}
  if(fly)map.setView(p,Math.max(map.getZoom(),12));
 }
 $('pos').onchange=()=>{manualMoved();updPos(true)};
@@ -1340,7 +1353,7 @@ $('btnPick').onclick=()=>startPick();
 $('pickNo').onclick=()=>{stopPick();showMap(false)};
 map.on('click',e=>{
  const p=e.latlng;
- if(picking){stopPick();manualMoved();$('pos').value=p.lat.toFixed(6)+', '+p.lng.toFixed(6);updPos(false);showMap(false);return}
+ if(picking){stopPick();$('pos').value=p.lat.toFixed(6)+', '+p.lng.toFixed(6);manualMoved();updPos(false);showMap(false);return}
  let h=`<b>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</b><br>${fmtUTM(p.lat,p.lng)}`;
  for(const r of results.filter(r=>r.on)){const v=r.at(p.lat,p.lng);if(r.kind==='ov'){h+=`<br><span style="color:${r.col}">■</span> ${esc(r.name)}: ${v===2?'<b>in vista da TUTTE</b>':v===4?'in vista da almeno 2':'—'}`;continue}const d=distLL(r.lat,r.lon,p.lat,p.lng);
   h+=`<br><span style="color:${r.col}">■</span> ${esc(r.name)}: ${(d/1000).toFixed(2)} km, az ${brgLL(r.lat,r.lon,p.lat,p.lng).toFixed(0)}° – ${v===2?'<b>IN VISTA</b>':v===4?'<b>in vista (lobo laterale)</b>':v===1?'non in vista':v===3?'DEM mancante':'fuori settore'}`}
@@ -1931,7 +1944,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.4.1';
+const APP_VER='2.4.3';
 try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
  $('btnOpt').onclick=()=>{showMap(true);upd();shareFill();$('optAuto').checked=autoSave();$('optKeep').value=LS.get('tas-keep')||'0';$('optVer').textContent='Versione '+APP_VER;$('optDlg').showModal()};
