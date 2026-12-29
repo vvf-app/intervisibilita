@@ -1,0 +1,23 @@
+TAS · Intervisibilità
+Copyright (c) 2026 Vigile del fuoco Santucci Paolo (paolo.santucci@vigilfuoco.it)
+Tutti i diritti riservati.
+
+Il codice sorgente, la grafica e la documentazione di questa applicazione sono di
+proprietà esclusiva dell'autore. Il fatto che il codice sia visibile pubblicamente
+non concede alcuna licenza d'uso.
+
+Senza il permesso scritto dell'autore è vietato copiare, modificare, distribuire,
+pubblicare, ripubblicare o riutilizzare, in tutto o in parte, questa applicazione
+o il suo codice.
+
+L'uso dell'applicazione pubblicata è consentito esclusivamente come strumento di
+supporto operativo. I risultati sono stime speditive e vanno sempre verificati
+dall'operatore TAS. L'autore non risponde di decisioni prese sulla sola base dei
+risultati dell'applicazione.
+
+Le librerie di terze parti incluse (Leaflet, proj4js, geotiff.js, SheetJS, fflate,
+jsPDF) restano soggette alle rispettive licenze. I dati DEM (Terrain Tiles AWS,
+SRTM, EU-DEM) e le mappe di base (Esri, OpenTopoMap, OpenStreetMap) restano
+soggetti alle condizioni dei rispettivi fornitori.
+
+Per richieste di utilizzo: paolo.santucci@vigilfuoco.it
