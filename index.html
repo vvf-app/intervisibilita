@@ -182,6 +182,7 @@ html[data-th=dark] .bsel .lab.on{background:#4a1a1e;color:#ff8a8e}
 #steps button.on{background:var(--red);color:#fff}
 #steps button.ok:not(.on){color:var(--red)}
 .scr{display:none}.scr.on{display:block}
+@media (min-width:761px){#panel{overflow:hidden;overscroll-behavior:none}#panel>.scr.on{overflow-y:auto;flex:1 1 0;min-height:0;overscroll-behavior:contain}}
 #foot{display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:8px 14px 14px;position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line)}
 #foot .btn{margin:0}
 #panel{display:flex;flex-direction:column}#panel>.scr.on{flex:1}
@@ -365,7 +366,7 @@ i.ich.op{transform:rotate(90deg)}
 <div id="panel">
 <div id="grab" role="button" aria-label="Trascina in su per espandere il menu, in giù per ridurlo"><i></i><span></span></div>
 <div id="top"><header><img src="logo-v2.png" alt="" width="34" height="34" style="flex:none;filter:drop-shadow(0 1px 2px #0004)"><h1><span class="t1"><b>T</b>opografia <b>A</b>pplicata al <b>S</b>occorso</span><span class="t2">Intervisibilità<small id="regName"></small></span></h1><button id="btnInstall" hidden>Installa</button><button id="btnHist" class="hico" type="button" aria-label="Archivio calcoli" title="Archivio calcoli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 7.5V12l3 2"/></svg></button><button id="btnOpt" class="hico" type="button" aria-label="Opzioni" title="Opzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button></header>
-<nav id="steps"><button data-go="1"><i class=ip></i><span>Regione</span></button><button data-go="2"><i class=ia></i><span>Cella</span></button><button data-go="3"><i class=ic></i><span>Calcolo</span></button><button data-go="4"><i class=ir></i><span>Risultati</span></button><button data-go="6"><i class=ipa></i><span>Passaggio</span></button><button data-go="5"><i class=id></i><span>Dati</span></button></nav></div>
+<nav id="steps"><button data-go="1"><i class=ip></i><span>Regione</span></button><button data-go="2"><i class=ia></i><span>Cella</span></button><button data-go="3"><i class=ic></i><span>Calcolo</span></button><button data-go="6"><i class=ipa></i><span>Passaggio</span></button><button data-go="4"><i class=ish></i><span>Esporta</span></button><button data-go="5"><i class=id></i><span>Dati</span></button></nav></div>
 
 <div class="scr" data-s="1">
 <section>
@@ -470,6 +471,7 @@ i.ich.op{transform:rotate(90deg)}
 <div class="scr" data-s="4">
 <section>
 <h2>Lavoro attuale</h2>
+<p class="note" style="margin-top:0">Spunta ☑ quello che vuoi esportare: celle, sovrapposizioni e percorsi finiscono insieme nello stesso PDF, KML o GeoJSON.</p>
 <div id="list"><div class="note">Nessun calcolo ancora.</div></div>
 <div class="btns"><button class="btn sec" id="btnNewCell">+ Altra cella</button><button class="btn sec" id="btnHist2">Dall'archivio</button></div>
 <button class="btn sec" id="curClr" hidden>Svuota lavoro attuale</button>
@@ -517,7 +519,7 @@ i.ich.op{transform:rotate(90deg)}
 <div id="pcOut"></div>
 <button class="btn sec" id="pcOff">Togli il percorso dalla mappa</button>
 </div>
-<p class="note">La sequenza delle antenne non è la strada fatta dalla persona: indica solo l'ordine delle celle. Le zone di passaggio sono indicazioni, perché il telefono non sempre aggancia la cella più vicina.</p>
+<div class="card" style="border-color:var(--red);margin-top:12px"><b style="color:var(--red)"><i class="iw"></i> Solo supposizioni</b><br><span class="k">Il percorso è una ricostruzione indicativa: la sequenza delle antenne non è la strada fatta dalla persona e le zone di passaggio sono ipotesi, perché il telefono non sempre aggancia la cella più vicina. Non sostituisce la valutazione dell'operatore TAS.</span></div>
 </div>
 </section>
 </div>
@@ -854,7 +856,7 @@ async function regStatus(){
 function selReg(fly){
  if(regRect){regRect.remove();regMask.remove();if(regRect._inner)regRect._inner.remove();regRect=regMask=null}
  const ok=hasReg();$('reg').classList.toggle('need',!ok);['btnDemDl','btnDemDel'].forEach(k=>$(k).disabled=!ok);
- document.querySelectorAll('#steps button').forEach(b=>{if(+b.dataset.go>1&&+b.dataset.go<5)b.disabled=!ok});
+ document.querySelectorAll('#steps button').forEach(b=>{if(+b.dataset.go>1&&+b.dataset.go!==5)b.disabled=!ok});
  $('regName').textContent=ok?REG[$('reg').value][0]:'';
  drawAll();
  if(!ok){map.fitBounds(ITA,fpad(4));regStatus();if(typeof go==='function')go(1);return}
@@ -1399,7 +1401,7 @@ map.on('click',e=>{
  const p=e.latlng;
  if(picking){stopPick();$('pos').value=p.lat.toFixed(6)+', '+p.lng.toFixed(6);manualMoved();updPos(false);showMap(false);return}
  let h=`<b>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</b><br>${fmtUTM(p.lat,p.lng)}`;
- for(const r of results.filter(r=>r.on)){const v=r.at(p.lat,p.lng);if(r.kind==='ov'){h+=`<br><span style="color:${r.col}">■</span> ${esc(r.name)}: ${v===2?'<b>in vista da TUTTE</b>':v===4?'in vista da almeno 2':'—'}`;continue}const d=distLL(r.lat,r.lon,p.lat,p.lng);
+ for(const r of results.filter(r=>r.on)){const v=r.at(p.lat,p.lng);if(r.kind==='ov'){h+=`<br><span style="color:${r.col}">■</span> ${esc(r.name)}: ${v===2?'<b>in vista da TUTTE</b>':v===4?'in vista da almeno 2':'—'}`;continue}if(r.kind==='pc'){h+=`<br>${esc(r.name)}: ${v===2?'<b style="color:#a3121b">zona di passaggio</b>':v===4?'zona di una cella del percorso':'—'}`;continue}const d=distLL(r.lat,r.lon,p.lat,p.lng);
   h+=`<br><span style="color:${r.col}">■</span> ${esc(r.name)}: ${(d/1000).toFixed(2)} km, az ${brgLL(r.lat,r.lon,p.lat,p.lng).toFixed(0)}° – ${v===2?'<b>IN VISTA</b>':v===4?'<b>in vista (lobo laterale)</b>':v===1?'non in vista':v===3?'DEM mancante':'fuori settore'}`}
  L.popup().setLatLng(p).setContent(h).openOn(map);
 });
@@ -1556,7 +1558,7 @@ $('btnRun').onclick=async()=>{
 };
 
 function attachAt(r){const{E0,N0,cell,Wd,Hd,epsg}=r.G;r.at=(la,lo)=>{const[e,n2]=toUTM(la,lo,epsg),i=Math.floor((e-E0)/cell),j=Math.floor((N0-n2)/cell);return i<0||j<0||i>=Wd||j>=Hd?0:r.vis[j*Wd+i]}}
-const RKEYS=['kind','cells','colL','id','name','cgi','lat','lon','az','bw','side','R','hA','hT','k','conv','src','z0','G','vis','col','area','areaL','areaLs','cell','miss','date'];
+const RKEYS=['kind','cells','ag','hops','spd','bits','tz','colL','id','name','cgi','lat','lon','az','bw','side','R','hA','hT','k','conv','src','z0','G','vis','col','area','areaL','areaLs','cell','miss','date'];
 // dati della cella dall'archivio (operatore, tecnologia, LAC-CI, indirizzo), se la cella viene da lì
 function cellMeta(){const c=selCell;if(!c||!$('cellMode').classList.contains('a'))return null;const o={};if(c.cgi||c.op)o.op=opOf(c);const t=tecOf(c);if(t)o.tec=t;if(c.lac&&c.ci)o.lacci=c.lac+'-'+c.ci;if(c.ind)o.ind=c.ind;return Object.keys(o).length?o:null}
 const autoSave=()=>LS.get('tas-autosave')!=='0';
@@ -1564,7 +1566,7 @@ function saveResult(r){const o={};for(const k of RKEYS)o[k]=r[k];r.saved=true;id
 async function pruneHist(){const d=+(LS.get('tas-keep')||0);if(!d)return;const lim=Date.now()-d*864e5;for(const r of results.filter(r=>r.saved&&r.date<lim)){await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}}renderList()}
 async function loadResults(){const a=await idb.all('risultati').catch(()=>[]);a.sort((x,y)=>new Date(x.date)-new Date(y.date));
  for(const o of a){if(results.some(r=>r.id===o.id))continue;const r={...o,date:new Date(o.date),on:false,sel:false,cur:false,saved:true};attachAt(r);results.unshift(r)}renderList();pruneHist()}
-function drawResult(r){if(r.kind==='ov')return drawOverlap(r);
+function drawResult(r){if(r.kind==='ov')return drawOverlap(r);if(r.kind==='pc')return pcShow(r);
  const{E0,N0,cell,Wd,Hd,epsg}=r.G,E1=E0+Wd*cell,N1=N0-Hd*cell;
  const cor=[[E0,N0],[E1,N0],[E0,N1],[E1,N1]].map(p=>fromUTM(p[0],p[1],epsg));
  const la0=Math.min(...cor.map(c=>c[0])),la1=Math.max(...cor.map(c=>c[0])),lo0=Math.min(...cor.map(c=>c[1])),lo1=Math.max(...cor.map(c=>c[1]));
@@ -1589,12 +1591,14 @@ function drawResult(r){if(r.kind==='ov')return drawOverlap(r);
  L.circleMarker([r.lat,r.lon],{radius:7,color:'#000',weight:2,fillColor:r.col,fillOpacity:1}).bindTooltip(r.name).addTo(grp);
  r.grp=grp;r.on=true;grp.addTo(map);map.fitBounds(L.polyline(pts).getBounds(),{padding:[20,20]});
 }
-function resRow(r){if(r.kind==='ov')return ovRow(r);const i=results.indexOf(r),dt=r.date.toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+function resRow(r){if(r.kind==='ov')return ovRow(r);if(r.kind==='pc')return pcRow(r);const i=results.indexOf(r),dt=r.date.toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
  return`<div class="res"><input type="checkbox" class="rsel" data-s="${i}" ${r.sel?'checked':''} aria-label="Seleziona per esportare"><i style="background:${r.col}"></i><span><b>${esc(r.name)}</b> <span class="k">${dt}</span><br>${r.bw>=360?'360°':'az '+(+r.az.toFixed(1))+'° apert. '+(+r.bw.toFixed(1))+'°'+(r.side?' +'+r.side+'° lat.':'')}, ${r.R/1000} km, h ${r.hA}+${r.hT} m · ${r.area.toFixed(2)} km²${r.miss>0.001?' · <b style="color:#a3121b"><i class=iw></i> DEM mancante '+(r.miss*100).toFixed(1)+'%</b>':''}</span>${r.saved?'':`<button data-sv="${i}">Salva</button>`}<button data-t="${i}">${r.on?'Nascondi':'Mostra'}</button><button data-d="${i}" aria-label="Togli dal lavoro"><i class=ix></i></button></div>`}
+function pcRow(r){const i=results.indexOf(r),dt=r.date.toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}),nz=r.hops.filter(h=>h.area>0).length,nb=r.hops.filter(h=>h.bad).length;
+ return`<div class="res"><input type="checkbox" class="rsel" data-s="${i}" ${r.sel?'checked':''} aria-label="Seleziona per esportare"><i style="background:linear-gradient(90deg,#3d6fc9,#e07800,#b5179e)"></i><span><b>${esc(r.name)}</b> <span class="k">${dt}</span><br>${r.cells.length} celle · ${pcTime(r.ag[0].t)} → ${pcTime(r.ag[r.ag.length-1].t,r.ag[0].t)} · ${nz} ${nz===1?'zona':'zone'} di passaggio${nb?` · <b style="color:#c25e00">${nb} poco plausibil${nb===1?'e':'i'}</b>`:''}</span>${r.saved?'':`<button data-sv="${i}">Salva</button>`}<button data-t="${i}">${r.on?'Nascondi':'Mostra'}</button><button data-d="${i}" aria-label="Togli dal lavoro"><i class=ix></i></button></div>`}
 function ovRow(r){const i=results.indexOf(r),dt=r.date.toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
  return`<div class="res"><input type="checkbox" class="rsel" data-s="${i}" ${r.sel?'checked':''} aria-label="Seleziona per esportare"><i style="background:${r.col}"></i><span><b>${esc(r.name)}</b> <span class="k">${dt}</span><br>${esc(r.cells.map(c=>c.name).join(' + '))} · ${r.area.toFixed(2)} km² in vista da tutte${r.areaL?' · '+r.areaL.toFixed(2)+' km² da almeno 2':''}</span>${r.saved?'':`<button data-sv="${i}">Salva</button>`}<button data-t="${i}">${r.on?'Nascondi':'Mostra'}</button><button data-d="${i}" aria-label="Togli dal lavoro"><i class=ix></i></button></div>`}
 const histOpen=new Set();const fmtDt=d=>d.toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
-function histRow(r){const i=results.indexOf(r),det=r.kind==='ov'?esc(r.cells.map(c=>c.name).join(' + '))+' · '+r.area.toFixed(2)+' km²':(r.bw>=360?'360°':'az '+(+r.az.toFixed(1))+'° apert. '+(+r.bw.toFixed(1))+'°')+', '+r.R/1000+' km · '+r.area.toFixed(2)+' km²';
+function histRow(r){const i=results.indexOf(r),det=r.kind==='pc'?esc(r.cells.map(c=>c.name).join(' → '))+' · '+r.ag.length+' agganci':r.kind==='ov'?esc(r.cells.map(c=>c.name).join(' + '))+' · '+r.area.toFixed(2)+' km²':(r.bw>=360?'360°':'az '+(+r.az.toFixed(1))+'° apert. '+(+r.bw.toFixed(1))+'°')+', '+r.R/1000+' km · '+r.area.toFixed(2)+' km²';
  return`<div class="res"><i style="background:${r.col}"></i><span><b>${esc(r.name)}</b> <span class="k">ore ${r.date.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</span><br>${det}</span>${r.cur?'<button disabled>Nel lavoro</button>':`<button data-h="${i}">Riporta</button>`}<button data-x="${i}" aria-label="Elimina dall'archivio"><i class=ix></i></button></div>`}
 function renderList(){
  const cur=results.filter(r=>r.cur).sort((a,b)=>a.date-b.date),all=results.filter(r=>r.saved).sort((a,b)=>b.date-a.date);
@@ -1611,17 +1615,18 @@ function renderList(){
  const kp=+(LS.get('tas-keep')||0);$('histInfo').textContent=`${all.length} calcol${all.length===1?'o':'i'} salvat${all.length===1?'o':'i'} su questo dispositivo${kp?` · si cancellano dopo ${kp===365?'1 anno':kp+' giorni'}`:''}. ${autoSave()?'Salvataggio automatico attivo.':'Salvataggio automatico spento (Opzioni).'}`;$('histClr').hidden=!all.length;
  const n=results.filter(r=>r.sel).length;$('expSel').textContent=n?`Da esportare: ${n} calcol${n===1?'o':'i'} selezionat${n===1?'o':'i'} (spunta ☑ accanto ai calcoli).`:'Spunta ☑ i calcoli da esportare.';
 }
+const grpFit=r=>{try{const ps=r.kind==='pc'||r.kind==='ov'?r.cells.flatMap(c=>sectorPts(c)):sectorPts(r,r.side||0);map.fitBounds(L.latLngBounds(ps),{padding:[20,20]})}catch{}};
 const onResClick=async e=>{const b=e.target;
  if(b.classList.contains('rsel')){results[+b.dataset.s].sel=b.checked;renderList();return}
  const t=b.dataset.t,d=b.dataset.d;
- if(t!==undefined){const r=results[t];if(!r.grp)drawResult(r);else{r.on=!r.on;r.on?r.grp.addTo(map):r.grp.remove();if(r.on)map.fitBounds(r.grp.getLayers()[1].getBounds(),{padding:[20,20]})}renderList();if(r.on)showMap(true)}
+ if(t!==undefined){const r=results[t];if(!r.grp||(r.kind==='pc'&&!r.on))drawResult(r);else{r.on=!r.on;r.on?r.grp.addTo(map):r.grp.remove();if(r.on)grpFit(r)}renderList();if(r.on)showMap(true)}
  if(b.dataset.sv!==undefined){saveResult(results[+b.dataset.sv]);renderList();return}
  if(d!==undefined){const r=results[d];if(!r.saved&&!confirm2(b,'Non salvato: togli?'))return;r.grp&&r.grp.remove();r.grp=null;r.on=false;r.cur=false;r.sel=false;if(!r.saved)results.splice(d,1);renderList()}};
 $('list').addEventListener('click',onResClick);
 function regIdxAt(la,lo){if(!REGPOLY)return -1;for(let i=0;i<REG.length;i++){const r=REG[i];if(la<r[1]-.2||la>r[3]+.2||lo<r[2]-.2||lo>r[4]+.2)continue;const rg=ringsOf(r);if(rg&&inRings(rg,la,lo))return i}return -1}
 $('hist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.h!==undefined){const r=results[+b.dataset.h];const ri=regIdxAt(r.lat,r.lon);if(ri>=0&&String(ri)!==$('reg').value){$('reg').value=String(ri);selReg(false)}
-  for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}}r.cur=true;r.sel=true;$('histDlg').close();go(hasReg()?4:1);if(!r.grp)drawResult(r);else{r.on=true;r.grp.addTo(map);map.fitBounds(r.grp.getLayers()[1].getBounds(),{padding:[20,20]})}renderList();setBig(false);showMap(true);return}
+  for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}}r.cur=true;r.sel=true;$('histDlg').close();go(hasReg()?4:1);if(!r.grp||r.kind==='pc')drawResult(r);else{r.on=true;r.grp.addTo(map);grpFit(r)}renderList();setBig(false);showMap(true);return}
  if(b.dataset.x!==undefined){if(!confirm2(b,'Elimina?'))return;const r=results[+b.dataset.x];await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}renderList()}});
 $('histQ').addEventListener('input',()=>renderList());
 $('histClr').onclick=async e=>{if(!confirm2(e.target,'Conferma: svuota archivio'))return;for(const r of results.filter(r=>r.saved)){await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}}renderList()};
@@ -1633,24 +1638,31 @@ $('histDlg').addEventListener('click',e=>{if(e.target===$('histDlg'))$('histDlg'
 // =================== sovrapposizione celle ===================
 const ovCells=r=>r.kind==='ov'?r.cells:[{lat:r.lat,lon:r.lon,az:r.az,bw:r.bw,R:r.R,side:r.side,name:r.name}];
 $('btnOv').onclick=async()=>{
- const rs=results.filter(r=>r.sel&&r.kind!=='ov');if(rs.length<2)return $('ovSt').textContent='Spunta ☑ almeno 2 calcoli di celle.';
- $('ovSt').textContent='Calcolo la sovrapposizione…';try{pcClear();$('pcRes').hidden=true}catch{}await tick();
+ const rs=results.filter(r=>r.sel&&r.cur&&isCellR(r));if(rs.length<2)return $('ovSt').textContent='Spunta ☑ almeno 2 celle.';
+ $('ovSt').textContent='Calcolo la sovrapposizione…';await tick();
  const lat=$('ovLat').checked,base=rs.reduce((a,b)=>a.G.cell<=b.G.cell?a:b),ep=base.G.epsg;
  let e0=Infinity,e1=-Infinity,n0=Infinity,n1=-Infinity;
  for(const r of rs){const{E0,N0,cell,Wd,Hd,epsg}=r.G;for(const[e,n]of[[E0,N0],[E0+Wd*cell,N0],[E0,N0-Hd*cell],[E0+Wd*cell,N0-Hd*cell]]){const[x,y]=epsg===ep?[e,n]:proj4(epsg,ep,[e,n]);e0=Math.min(e0,x);e1=Math.max(e1,x);n0=Math.min(n0,y);n1=Math.max(n1,y)}}
  let cell=base.G.cell;const cap=isTouch?6e6:1.6e7;while(((e1-e0)/cell)*((n1-n0)/cell)>cap)cell*=1.5;
- const Wd=Math.ceil((e1-e0)/cell),Hd=Math.ceil((n1-n0)/cell),E0=e0,N0=n1,vis=new Uint8Array(Wd*Hd),cnt=new Uint8Array(Wd*Hd);
- for(const r of rs){const g=r.G,tf=g.epsg===ep?(e,n)=>[e,n]:fitGrid(E0,N0-Hd*cell,E0+Wd*cell,N0,(e,n)=>proj4(ep,g.epsg,[e,n]));
-  for(let j=0;j<Hd;j++){const N=N0-(j+.5)*cell;for(let i=0;i<Wd;i++){const[x,y]=tf(E0+(i+.5)*cell,N),a=Math.floor((x-g.E0)/g.cell),b=Math.floor((g.N0-y)/g.cell);if(a<0||b<0||a>=g.Wd||b>=g.Hd)continue;const v=r.vis[b*g.Wd+a];if(v===2||(lat&&v===4))cnt[j*Wd+i]++}}
+ const Wd=Math.ceil((e1-e0)/cell),Hd=Math.ceil((n1-n0)/cell),E0=e0,N0=n1,vis=new Uint8Array(Wd*Hd),cnt=new Uint8Array(Wd*Hd),obits=rs.length<=31?new Uint32Array(Wd*Hd):null;
+ for(const r of rs){const ru=1<<rs.indexOf(r),g=r.G,tf=g.epsg===ep?(e,n)=>[e,n]:fitGrid(E0,N0-Hd*cell,E0+Wd*cell,N0,(e,n)=>proj4(ep,g.epsg,[e,n]));
+  for(let j=0;j<Hd;j++){const N=N0-(j+.5)*cell;for(let i=0;i<Wd;i++){const[x,y]=tf(E0+(i+.5)*cell,N),a=Math.floor((x-g.E0)/g.cell),b=Math.floor((g.N0-y)/g.cell);if(a<0||b<0||a>=g.Wd||b>=g.Hd)continue;const v=r.vis[b*g.Wd+a];if(v===2||(lat&&v===4)){cnt[j*Wd+i]++;if(obits)obits[j*Wd+i]|=ru}}}
   await tick()}
+ const inc=obits?ovIncompat(rs,obits,Wd,cell):'';
  let na=0,np=0;for(let q=0;q<cnt.length;q++){if(cnt[q]===rs.length){vis[q]=2;na++}else if(cnt[q]>=2){vis[q]=4;np++}else if(cnt[q]===1)vis[q]=1}
- if(!na&&!np)return $('ovSt').textContent='Nessuna sovrapposizione tra le zone in vista dei calcoli selezionati.';
+ if(!na&&!np){$('ovSt').innerHTML='Nessuna sovrapposizione tra le zone in vista dei calcoli selezionati.'+inc;return}
  const r={kind:'ov',id:'o'+Date.now(),name:`Sovrapposizione di ${rs.length} celle`,cells:rs.flatMap(ovCells),G:{E0,N0,cell,Wd,Hd,epsg:ep},vis,col:'#ff7a00',colL:'#ffd23f',area:na*cell*cell/1e6,areaL:np*cell*cell/1e6,miss:0,date:new Date(),src:[...new Set(rs.flatMap(x=>x.src))],lat:base.lat,lon:base.lon,az:0,bw:360,side:lat?1:0,R:0,hA:'',hT:'',k:base.k,z0:NaN,cgi:'',sel:true,cur:true};
  attachAt(r);for(const o of results){o.sel=false;if(o.on){o.on=false;o.grp&&o.grp.remove()}}
  drawResult(r);results.push(r);if(autoSave())saveResult(r);renderList();
- $('ovSt').textContent=`Fatto: ${r.area.toFixed(2)} km² in vista da tutte le ${rs.length} celle`+(rs.length>2&&np?` · ${r.areaL.toFixed(2)} km² da almeno 2`:'')+'.';
+ $('ovSt').innerHTML=`Fatto: ${r.area.toFixed(2)} km² in vista da tutte le ${rs.length} celle`+(rs.length>2&&np?` · ${r.areaL.toFixed(2)} km² da almeno 2`:'')+'.'+inc;
  setBig(false);showMap(true);
 };
+// coppie di celle senza zone in comune: distanza minima tra le due zone
+function ovIncompat(rs,bits,Wd,cell){const pts=rs.map((r,u)=>{const m=1<<u;let c=0;for(let q=0;q<bits.length;q++)if(bits[q]&m)c++;const st=Math.max(1,Math.ceil(c/2000)),P=[];let k=0;for(let q=0;q<bits.length;q++)if(bits[q]&m){if(k++%st===0)P.push(q%Wd,(q/Wd)|0)}return P});
+ const out=[];for(let a=0;a<rs.length;a++)for(let b=a+1;b<rs.length;b++){const ma=1<<a,mb=1<<b;let any=false;for(let q=0;q<bits.length;q++){const m=bits[q];if(m&ma&&m&mb){any=true;break}}if(any)continue;
+  const A=pts[a],B=pts[b];let mn=Infinity;for(let i=0;i<A.length;i+=2)for(let j=0;j<B.length;j+=2){const dx=A[i]-B[j],dy=A[i+1]-B[j+1],d=dx*dx+dy*dy;if(d<mn)mn=d}
+  out.push(`<li><b>${esc(rs[a].name)}</b> e <b>${esc(rs[b].name)}</b>: nessuna zona in comune, ${isFinite(mn)?'distanti almeno '+(Math.sqrt(mn)*cell/1000).toFixed(1).replace('.',',')+' km':'una delle due non ha zone in vista'}</li>`)}
+ return out.length?`<div class="card" style="border-color:#c25e00;margin-top:8px"><b style="color:#c25e00"><i class="iw"></i> Celle incompatibili per distanza</b><ul style="margin:6px 0 0;padding-left:18px">${out.join('')}</ul><span class="k">Il telefono non può essere stato contemporaneamente nelle zone in vista di queste celle: una è probabilmente agganciata da lontano, oppure gli agganci sono avvenuti in momenti diversi (in quel caso usa Percorso).</span></div>`:''}
 function drawOverlap(r){
  const{E0,N0,cell,Wd,Hd,epsg}=r.G,E1=E0+Wd*cell,N1=N0-Hd*cell,cor=[[E0,N0],[E1,N0],[E0,N1],[E1,N1]].map(p=>fromUTM(p[0],p[1],epsg));
  const la0=Math.min(...cor.map(c=>c[0])),la1=Math.max(...cor.map(c=>c[0])),lo0=Math.min(...cor.map(c=>c[1])),lo1=Math.max(...cor.map(c=>c[1]));
@@ -1666,7 +1678,8 @@ function drawOverlap(r){
 }
 
 // =================== Passaggio: sovrapposizione e percorso nel tempo ===================
-const cellRes=()=>results.filter(r=>r.cur&&r.kind!=='ov').sort((a,b)=>a.date-b.date);
+const isCellR=r=>r.kind!=='ov'&&r.kind!=='pc';
+const cellRes=()=>results.filter(r=>r.cur&&isCellR(r)).sort((a,b)=>a.date-b.date);
 let pasTabK='o';
 $('pasTab').onclick=e=>{const b=e.target.closest('button');if(!b)return;pasTabK=b.dataset.p;for(const x of $('pasTab').children)x.classList.toggle('on',x===b);$('pasO').hidden=pasTabK!=='o';$('pasP').hidden=pasTabK!=='p';pasRender()};
 function pasRender(){
@@ -1676,7 +1689,7 @@ function pasRender(){
  $('ovList').innerHTML=cs.map(r=>`<label class="chk"><input type="checkbox" class="ovs" data-s="${results.indexOf(r)}" ${r.sel?'checked':''}> <span><b>${esc(r.name)}</b> <span class="k">· ${r.area.toFixed(2)} km²</span></span></label>`).join('');
  $('btnOv').disabled=cs.length<2;$('pcRun').disabled=cs.length<2;$('pcAdd').disabled=!cs.length;pcRows()}
 $('ovList').onchange=e=>{const c=e.target.closest('.ovs');if(!c)return;results[+c.dataset.s].sel=c.checked;renderList()};
-{const f=renderList;renderList=function(){f();if(scr===6)pasRender()}}
+{const f=renderList;renderList=function(){f();pcSync();if(scr===6)pasRender()}}
 
 // ---- elenco degli agganci
 let route=[];try{route=JSON.parse(store.get('route')||'[]')}catch{route=[]}
@@ -1721,48 +1734,53 @@ $('pcRun').onclick=async()=>{
   if(!h.same){const ua=1<<uix.get(A.rid),ub=1<<uix.get(B.rid);let n=0,sx=0,sy=0;for(let q=0;q<bits.length;q++){const m=bits[q];if(m&ua&&m&ub){n++;sx+=q%Wd;sy+=(q/Wd)|0;if(tz[q]===65535)tz[q]=k}}
    h.area=n*cell*cell/1e6;if(n){const cx=sx/n,cy=sy/n;let bq=-1,bd=Infinity;for(let q=0;q<bits.length;q++){const m=bits[q];if(m&ua&&m&ub){const dx=q%Wd-cx,dy=((q/Wd)|0)-cy,d=dx*dx+dy*dy;if(d<bd){bd=d;bq=q}}}h.c=fromUTM(E0+(bq%Wd+.5)*cell,N0-(((bq/Wd)|0)+.5)*cell,ep)}else{h.gap=gapOf(A.rid,B.rid);h.kmh=dt>0?h.gap/1000/(dt/60):Infinity;h.bad=h.kmh>spd}}
   hops.push(h)}
- for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}}renderList();
- pcClear();pcData={ag,rs,byId,uix,G:{E0,N0,cell,Wd,Hd,epsg:ep},bits,tz,hops,cols:ag.map((a,i)=>hx(pcCol(i,ag.length)))};
- $('pcRes').hidden=false;$('pcT').max=ag.length-1;$('pcT').value=ag.length-1;pcDraw(ag.length-1,true);pcList();
+ const vis=new Uint8Array(Wd*Hd);let nt=0,nc=0;for(let q=0;q<vis.length;q++){if(tz[q]<65535){vis[q]=2;nt++}else if(bits[q]){vis[q]=4;nc++}}
+ const r={kind:'pc',id:'p'+Date.now(),name:`Percorso di ${ag.length} agganci`,cells:rs.map(c=>({name:c.name,cgi:c.cgi||'',lat:c.lat,lon:c.lon,az:c.az,bw:c.bw,R:c.R,side:c.side||0,area:c.area})),ag:ag.map(a=>({t:a.t,u:uix.get(a.rid)})),
+  hops:hops.map(h=>({k:h.k,dt:h.dt,same:h.same,area:h.area,gap:h.gap,kmh:h.kmh,bad:!!h.bad,c:h.c})),spd,bits,tz,G:{E0,N0,cell,Wd,Hd,epsg:ep},vis,col:'#a3121b',colL:'#4a78c8',area:nt*cell*cell/1e6,areaL:nc*cell*cell/1e6,miss:0,date:new Date(),
+  src:[...new Set(rs.flatMap(x=>x.src||[]))],lat:rs[0].lat,lon:rs[0].lon,az:0,bw:360,side:lat?1:0,R:0,hA:'',hT:'',k:base.k,z0:NaN,cgi:'',sel:true,cur:true};
+ attachAt(r);for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}}
+ results.push(r);drawResult(r);if(autoSave())saveResult(r);renderList();
  const nz=hops.filter(h=>h.area>0).length,nb=hops.filter(h=>h.bad).length;
  $('pcSt').textContent=`Fatto: ${ag.length} agganci su ${rs.length} celle · ${nz} ${nz===1?'zona':'zone'} di passaggio`+(nb?` · ${nb} ${nb===1?'passaggio poco plausibile':'passaggi poco plausibili'}`:'')+'.';
  setBig(false);showMap(true)};
 window.__pcd=()=>pcData;
-function pcClear(){if(pcData&&pcData.grp)pcData.grp.remove();pcData=null}
-$('pcOff').onclick=()=>{pcClear();$('pcRes').hidden=true;$('pcSt').textContent=''};
-$('pcT').oninput=()=>{const k=+$('pcT').value;if(pcData&&!pcData.raf)pcData.raf=requestAnimationFrame(()=>{pcData.raf=0;pcDraw(+$('pcT').value)})};
+// il percorso mostrato ora sulla mappa (l'ultimo calcolato o riportato)
+function pcShow(r){if(r.grp)r.grp.remove();r.grp=null;r.cv=null;r.on=true;pcData=r;pcDraw(r,r.ag.length-1,true);$('pcRes').hidden=false;$('pcT').max=r.ag.length-1;$('pcT').value=r.ag.length-1;pcList(r)}
+function pcSync(){if(pcData&&(!pcData.on||!pcData.cur)){pcData=null}$('pcRes').hidden=!pcData}
+$('pcOff').onclick=()=>{if(pcData){pcData.grp&&pcData.grp.remove();pcData.on=false}pcData=null;$('pcRes').hidden=true;$('pcSt').textContent='';renderList()};
+$('pcT').oninput=()=>{if(pcData&&!pcData.raf)pcData.raf=requestAnimationFrame(()=>{if(!pcData)return;pcData.raf=0;pcDraw(pcData,+$('pcT').value)})};
 
-function pcDraw(kmax,fit){
- const D=pcData;if(!D)return;const{E0,N0,cell,Wd,Hd,epsg}=D.G;
+function pcDraw(D,kmax,fit){
+ if(!D)return;const{E0,N0,cell,Wd,Hd,epsg}=D.G;if(!D.cols)D.cols=D.ag.map((a,i)=>hx(pcCol(i,D.ag.length)));
  if(!D.cv){const E1=E0+Wd*cell,N1=N0-Hd*cell,cor=[[E0,N0],[E1,N0],[E0,N1],[E1,N1]].map(p=>fromUTM(p[0],p[1],epsg));
   const la0=Math.min(...cor.map(c=>c[0])),la1=Math.max(...cor.map(c=>c[0])),lo0=Math.min(...cor.map(c=>c[1])),lo1=Math.max(...cor.map(c=>c[1]));
   let z=16;while(z>8){const[a]=toPx(la1,lo0,z),[b]=toPx(la0,lo1,z);if(b-a<=1400)break;z--}
   const[x0,y0]=toPx(la1,lo0,z),[x1,y1]=toPx(la0,lo1,z),w=Math.ceil(x1-x0),h=Math.ceil(y1-y0),f=fitGrid(x0,y0,x0+w,y0+h,(x,y)=>{const ll=toLL(x,y,z);return toUTM(ll[0],ll[1],epsg)});
   const idx=new Int32Array(w*h).fill(-1);for(let j=0;j<h;j++)for(let i=0;i<w;i++){const[e,n]=f(x0+i+.5,y0+j+.5),a=Math.floor((e-E0)/cell),b=Math.floor((N0-n)/cell);if(a>=0&&b>=0&&a<Wd&&b<Hd)idx[j*w+i]=b*Wd+a}
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;const nw=toLL(x0,y0,z),se=toLL(x0+w,y0+h,z);
-  Object.assign(D,{cv,g:cv.getContext('2d'),w,h,idx,bnd:[[se[0],nw[1]],[nw[0],se[1]]],grp:L.layerGroup().addTo(map)});D.ov=L.imageOverlay(cv.toDataURL(),D.bnd,{interactive:false}).addTo(D.grp);D.mk=L.layerGroup().addTo(D.grp)}
+  Object.assign(D,{cv,g:cv.getContext('2d'),w,h,idx,bnd:[[se[0],nw[1]],[nw[0],se[1]]],grp:L.layerGroup().addTo(map)});D.on=true;D.ov=L.imageOverlay(cv.toDataURL(),D.bnd,{interactive:false}).addTo(D.grp);D.mk=L.layerGroup().addTo(D.grp)}
  // ultima comparsa di ogni cella fino all'aggancio kmax
- const last=new Int16Array(D.rs.length).fill(-1);for(let k=0;k<=kmax;k++)last[D.uix.get(D.ag[k].rid)]=k;
+ const last=new Int16Array(D.cells.length).fill(-1);for(let k=0;k<=kmax;k++)last[D.ag[k].u]=k;
  const im=D.g.createImageData(D.w,D.h),d=im.data;
  for(let p=0;p<D.idx.length;p++){const q=D.idx[p];if(q<0)continue;const o=p*4;if(D.tz[q]<=kmax){d[o]=163;d[o+1]=18;d[o+2]=27;d[o+3]=185;continue}
   let m=D.bits[q];if(!m)continue;let k=-1;while(m){const u=31-Math.clz32(m);m&=~(1<<u);if(last[u]>k)k=last[u]}if(k<0)continue;const c=D.cols[k];d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=k===kmax?125:70}
  D.g.putImageData(im,0,0);D.ov.setUrl(D.cv.toDataURL());
  // antenne numerate, sequenza tratteggiata con frecce, orari delle zone di passaggio
- D.mk.clearLayers();const seq=D.ag.slice(0,kmax+1),pos=seq.map(a=>{const r=D.byId.get(a.rid);return[r.lat,r.lon]}),num=new Map();
- seq.forEach((a,i)=>{const s=num.get(a.rid)||{n:[],i};s.n.push(i+1);s.i=i;num.set(a.rid,s)});
+ D.mk.clearLayers();const seq=D.ag.slice(0,kmax+1),pos=seq.map(a=>{const r=D.cells[a.u];return[r.lat,r.lon]}),num=new Map();
+ seq.forEach((a,i)=>{const s=num.get(a.u)||{n:[],i};s.n.push(i+1);s.i=i;num.set(a.u,s)});
  if(pos.length>1){L.polyline(pos,{color:'#fff',weight:4,opacity:.9}).addTo(D.mk);L.polyline(pos,{color:'#222',weight:2,dashArray:'7 6'}).addTo(D.mk);
   for(let i=1;i<pos.length;i++){const[a,b]=[pos[i-1],pos[i]];if(a[0]===b[0]&&a[1]===b[1])continue;const br=bearing(a[0],a[1],b[0],b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
    L.marker(m,{interactive:false,icon:L.divIcon({className:'pcNum',html:`<span style="display:block;transform:rotate(${br-90}deg);color:#222;font-size:16px;line-height:16px;text-shadow:0 0 3px #fff,0 0 3px #fff">➤</span>`,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(D.mk)}}
- for(const[rid,s]of num){const r=D.byId.get(rid);L.marker([r.lat,r.lon],{icon:L.divIcon({className:'pcNum',html:`<b style="background:${pcCol(s.i,D.ag.length)};${s.n.length>1?'width:auto;padding:0 6px;border-radius:12px':''}">${s.n.join('·')}</b>`,iconSize:null,iconAnchor:[12,12]})}).bindTooltip(esc(r.name)).addTo(D.mk)}
+ for(const[u,s]of num){const r=D.cells[u];L.marker([r.lat,r.lon],{icon:L.divIcon({className:'pcNum',html:`<b style="background:${pcCol(s.i,D.ag.length)};${s.n.length>1?'width:auto;padding:0 6px;border-radius:12px':''}">${s.n.join('·')}</b>`,iconSize:null,iconAnchor:[12,12]})}).bindTooltip(esc(r.name)).addTo(D.mk)}
  const labs=new Map();for(const h of D.hops)if(h.k<=kmax&&h.c){const key=h.c.map(v=>v.toFixed(4)).join();const o=labs.get(key)||{c:h.c,t:[]};o.t.push(pcTime(D.ag[h.k].t,D.ag[0].t));labs.set(key,o)}
  for(const o of labs.values())L.marker(o.c,{interactive:false,icon:L.divIcon({className:'pcLab',html:o.t.join(' · '),iconSize:null,iconAnchor:[20,10]})}).addTo(D.mk);
- $('pcTl').textContent=`Aggancio ${kmax+1} di ${D.ag.length} · ${pcTime(D.ag[kmax].t,D.ag[0].t)} · ${esc(D.byId.get(D.ag[kmax].rid).name)}`;
- if(fit){const all=[...D.rs.flatMap(r=>sectorPts(r))];setTimeout(()=>map.fitBounds(L.latLngBounds(all),fpad(20)),80)}}
-function pcList(){const D=pcData;let h='';
- D.ag.forEach((a,i)=>{const r=D.byId.get(a.rid);
-  if(i){const p=D.hops[i-1],km=(distLL(D.byId.get(D.ag[i-1].rid).lat,D.byId.get(D.ag[i-1].rid).lon,r.lat,r.lon)/1000).toFixed(1).replace('.',',');
+ if(D===pcData)$('pcTl').textContent=`Aggancio ${kmax+1} di ${D.ag.length} · ${pcTime(D.ag[kmax].t,D.ag[0].t)} · ${D.cells[D.ag[kmax].u].name}`;
+ if(fit){const all=[...D.cells.flatMap(r=>sectorPts(r))];setTimeout(()=>map.fitBounds(L.latLngBounds(all),fpad(20)),80)}}
+function pcList(D){let h='';const spdT={6:'a piedi',25:'in bicicletta',110:'in auto'}[D.spd]||'a piedi';
+ D.ag.forEach((a,i)=>{const r=D.cells[a.u];
+  if(i){const p=D.hops[i-1],q=D.cells[D.ag[i-1].u],km=(distLL(q.lat,q.lon,r.lat,r.lon)/1000).toFixed(1).replace('.',',');
    h+=`<div class="pco" style="padding-left:30px"><span class="k">+${pcDur(p.dt)}${p.same?' · stessa cella':' · antenne a '+km+' km'}</span></div>`;
-   if(!p.same)h+=`<div class="pco" style="padding-left:30px">${p.area>0?`<span class="pcz">Zona di passaggio: ${p.area.toFixed(2)} km²</span>`:p.bad?`<span class="w"><i class="iw"></i> Nessuna zona in comune: almeno ${(p.gap/1000).toFixed(1).replace('.',',')} km in ${pcDur(p.dt)}, troppo per spostarsi ${$("pcSpd").selectedOptions[0].textContent.split(" (")[0]}. Una delle due celle è probabilmente agganciata da lontano.</span>`:`<span class="k">Nessuna zona in comune: almeno ${(p.gap/1000).toFixed(1).replace('.',',')} km tra le due zone, compatibile con il tempo trascorso.</span>`}</div>`}
+   if(!p.same)h+=`<div class="pco" style="padding-left:30px">${p.area>0?`<span class="pcz">Zona di passaggio: ${p.area.toFixed(2)} km²</span>`:p.bad?`<span class="w"><i class="iw"></i> Nessuna zona in comune: almeno ${(p.gap/1000).toFixed(1).replace('.',',')} km in ${pcDur(p.dt)}, troppo per spostarsi ${spdT}. Una delle due celle è probabilmente agganciata da lontano.</span>`:`<span class="k">Nessuna zona in comune: almeno ${(p.gap/1000).toFixed(1).replace('.',',')} km tra le due zone, compatibile con il tempo trascorso.</span>`}</div>`}
   h+=`<div class="pco"><span class="n" style="background:${pcCol(i,D.ag.length)}">${i+1}</span><span><b>${pcTime(a.t,D.ag[0].t)}</b> · ${esc(r.name)}<br><span class="k">${r.bw>=360?'360°':'az '+(+r.az.toFixed(1))+'°'} · ${r.area.toFixed(2)} km² in vista</span></span></div>`});
  $('pcOut').innerHTML=h}
 
@@ -1832,6 +1850,12 @@ $('btnKml').onclick=()=>{
  const kc=c=>'99'+c.slice(5,7)+c.slice(3,5)+c.slice(1,3);
  let k=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Intervisibilita ${stamp(new Date())}</name>`;
  rs.forEach((r,n)=>{
+  if(r.kind==='pc'){const sty=(id,c,a)=>`<Style id="${id}"><LineStyle><width>0</width></LineStyle><PolyStyle><color>${a}${c.slice(5,7)+c.slice(3,5)+c.slice(1,3)}</color><outline>0</outline></PolyStyle></Style>`;
+   k+=sty('pz'+n,r.col,'bb')+sty('pc'+n,r.colL,'55')+`<Folder><name>${esc(r.name)}</name><description>Ricostruzione indicativa: non sostituisce la valutazione dell'operatore TAS.</description>`;
+   r.ag.forEach((a,i)=>{const c=r.cells[a.u];k+=`<Placemark><name>${i+1}. ${esc(pcTime(a.t,r.ag[0].t))} ${esc(c.name)}</name><description>${esc(a.t.replace('T',' '))}</description><Point><coordinates>${c.lon},${c.lat},0</coordinates></Point></Placemark>`});
+   k+=`<Placemark><name>Sequenza delle celle</name><LineString><coordinates>${r.ag.map(a=>r.cells[a.u].lon.toFixed(6)+','+r.cells[a.u].lat.toFixed(6)).join(' ')}</coordinates></LineString></Placemark>`;
+   for(const[val,id,nm]of[[2,'pz','Zone di passaggio'],[4,'pc','Zone delle celle']]){const rr=runs(r,val);if(!rr.length)continue;k+=`<Placemark><name>${nm}</name><styleUrl>#${id}${n}</styleUrl><MultiGeometry>`;for(const p of rr)k+='<Polygon><outerBoundaryIs><LinearRing><coordinates>'+p.map(c=>c[0].toFixed(6)+','+c[1].toFixed(6)).join(' ')+'</coordinates></LinearRing></outerBoundaryIs></Polygon>';k+='</MultiGeometry></Placemark>'}
+   k+='</Folder>';return}
   if(r.kind==='ov'){const sty=(id,c,a)=>`<Style id="${id}"><LineStyle><width>0</width></LineStyle><PolyStyle><color>${a}${c.slice(5,7)+c.slice(3,5)+c.slice(1,3)}</color><outline>0</outline></PolyStyle></Style>`;
    k+=sty('oa'+n,r.col,'aa')+sty('op'+n,r.colL,'77')+`<Folder><name>${esc(r.name)}</name><description>${esc(r.cells.map(c=>c.name).join(' + '))}</description>`;
    for(const c of r.cells)k+=`<Placemark><name>Antenna ${esc(c.name)}</name><Point><coordinates>${c.lon},${c.lat},0</coordinates></Point></Placemark><Placemark><name>Settore ${esc(c.name)}</name><LineString><coordinates>${sectorPts(c).map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(' ')}</coordinates></LineString></Placemark>`;
@@ -1852,7 +1876,12 @@ $('btnKml').onclick=()=>{
 $('btnGeo').onclick=()=>{
  const rs=results.filter(r=>r.sel);if(!rs.length)return $('expSt').textContent='Nessun calcolo selezionato: spunta ☑ quelli da esportare';
  const fc={type:'FeatureCollection',features:[]};
- for(const r of rs){if(r.kind==='ov'){const pr={nome:r.name,celle:r.cells.map(c=>c.name).join(' + '),area_tutte_km2:+r.area.toFixed(3),area_almeno2_km2:+r.areaL.toFixed(3),data:r.date.toISOString()};for(const c of r.cells)fc.features.push({type:'Feature',properties:{tipo:'antenna',nome:c.name},geometry:{type:'Point',coordinates:[+c.lon.toFixed(7),+c.lat.toFixed(7)]}});for(const[val,t]of[[2,'sovrapposizione_tutte'],[4,'sovrapposizione_almeno2']]){const rr=runs(r,val);if(rr.length)fc.features.push({type:'Feature',properties:{tipo:t,...pr},geometry:{type:'MultiPolygon',coordinates:rr.map(p=>[p.map(c=>[+c[0].toFixed(6),+c[1].toFixed(6)])])}})}continue}
+ for(const r of rs){if(r.kind==='pc'){const pr={nome:r.name,agganci:r.ag.length,celle:r.cells.length,nota:'Ricostruzione indicativa: non sostituisce la valutazione dell\'operatore TAS',data:r.date.toISOString()};
+   r.ag.forEach((a,i)=>{const c=r.cells[a.u];fc.features.push({type:'Feature',properties:{tipo:'aggancio',n:i+1,ora:a.t,cella:c.name,cgi:c.cgi,percorso:r.name},geometry:{type:'Point',coordinates:[+c.lon.toFixed(7),+c.lat.toFixed(7)]}})});
+   fc.features.push({type:'Feature',properties:{tipo:'sequenza',...pr},geometry:{type:'LineString',coordinates:r.ag.map(a=>[+r.cells[a.u].lon.toFixed(7),+r.cells[a.u].lat.toFixed(7)])}});
+   fc.features.push({type:'Feature',properties:{tipo:'zone_di_passaggio',area_km2:+r.area.toFixed(3),...pr},geometry:{type:'MultiPolygon',coordinates:runs(r,2).map(p=>[p.map(c=>[+c[0].toFixed(6),+c[1].toFixed(6)])])}});
+   fc.features.push({type:'Feature',properties:{tipo:'zone_delle_celle',...pr},geometry:{type:'MultiPolygon',coordinates:runs(r,4).map(p=>[p.map(c=>[+c[0].toFixed(6),+c[1].toFixed(6)])])}});continue}
+  if(r.kind==='ov'){const pr={nome:r.name,celle:r.cells.map(c=>c.name).join(' + '),area_tutte_km2:+r.area.toFixed(3),area_almeno2_km2:+r.areaL.toFixed(3),data:r.date.toISOString()};for(const c of r.cells)fc.features.push({type:'Feature',properties:{tipo:'antenna',nome:c.name},geometry:{type:'Point',coordinates:[+c.lon.toFixed(7),+c.lat.toFixed(7)]}});for(const[val,t]of[[2,'sovrapposizione_tutte'],[4,'sovrapposizione_almeno2']]){const rr=runs(r,val);if(rr.length)fc.features.push({type:'Feature',properties:{tipo:t,...pr},geometry:{type:'MultiPolygon',coordinates:rr.map(p=>[p.map(c=>[+c[0].toFixed(6),+c[1].toFixed(6)])])}})}continue}
   const pr={nome:r.name,cgi:r.cgi,azimut:r.bw>=360?null:r.az,apertura:r.bw,raggio_km:r.R/1000,lobi_laterali_gradi:r.side||0,h_antenna:r.hA,h_ricevitore:r.hT,quota_srb:+r.z0.toFixed(1),cella_m:r.G.cell,dem:r.src.join(', '),area_km2:+r.area.toFixed(3),dem_mancante_pct:+(r.miss*100).toFixed(2),data:r.date.toISOString()};
   fc.features.push({type:'Feature',properties:{tipo:'antenna',...pr},geometry:{type:'Point',coordinates:[+r.lon.toFixed(7),+r.lat.toFixed(7)]}});
   fc.features.push({type:'Feature',properties:{tipo:'in_vista',...pr},geometry:{type:'MultiPolygon',coordinates:runs(r).map(p=>[p.map(c=>[+c[0].toFixed(6),+c[1].toFixed(6)])])}});
@@ -1866,11 +1895,11 @@ let scr=1;
 function go(n){n=Math.max(1,Math.min(6,n));if(n>1&&n!==5&&!hasReg()){n=1;$('demSt').textContent='Prima scegli la regione.';$('reg').focus()}scr=n;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',+e.dataset.s===scr));
  document.querySelectorAll('#steps button').forEach(b=>b.classList.toggle('on',+b.dataset.go===scr));
  $('prev').style.visibility=scr>1&&scr!==5?'visible':'hidden';if(scr===6)pasRender();
- $('next').textContent=scr===2?'Avanti: calcolo ›':scr===3?'Calcola intervisibilità ›':scr===4||scr===6?'Vedi mappa':scr===5?'Torna al calcolo':'Avanti: cella ›';
- if(scr===3)sumCell();if(scr===5)storInfo();if(scr===4){if(!window.fflate)loadLib(LIB.fflate).catch(()=>{});if(!window.jspdf)loadLib(LIB.jspdf).catch(()=>{})}{const w=scr===5;if($('app').classList.contains('wide')!==w){$('app').classList.toggle('wide',w);setTimeout(()=>map.invalidateSize(),60)}}demTemp=false;cellTemp=false;try{drawDemLayer();drawCellLayer()}catch{}$('panel').scrollTop=0;store.set('scr',scr)}
+ $('next').textContent=scr===2?'Avanti: calcolo ›':scr===3?'Calcola intervisibilità ›':scr===6?'Avanti: esporta ›':scr===4?'Vedi mappa':scr===5?'Torna al calcolo':'Avanti: cella ›';
+ if(scr===3)sumCell();if(scr===5)storInfo();if(scr===4){if(!window.fflate)loadLib(LIB.fflate).catch(()=>{});if(!window.jspdf)loadLib(LIB.jspdf).catch(()=>{})}{const w=scr===5;if($('app').classList.contains('wide')!==w){$('app').classList.toggle('wide',w);setTimeout(()=>map.invalidateSize(),60)}}demTemp=false;cellTemp=false;try{drawDemLayer();drawCellLayer()}catch{}$('panel').scrollTop=0;{const o=document.querySelector('#panel>.scr.on');if(o)o.scrollTop=0}store.set('scr',scr)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)});
-$('prev').onclick=()=>go(scr===6?4:scr-1);
-$('next').onclick=()=>{if(scr===1){if(!hasReg()){$('demSt').textContent='Prima scegli la regione.';$('reg').focus();return}go(2)}else if(scr===2){if(!parsePos($('pos').value)){if($('cellMode').classList.contains('a'))$('selCard').innerHTML='<div class="card"><b>Seleziona prima una cella</b> dall\'archivio oppure usa Coordinate o Sulla mappa.</div>';else $('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}go(3)}else if(scr===3){if(!tagOk()){$('azErr').scrollIntoView({block:'center'});return}$('btnRun').click()}else if(scr===4||scr===6)showMap(true);else go(2)};
+$('prev').onclick=()=>go(scr===6?3:scr===4?6:scr-1);
+$('next').onclick=()=>{if(scr===1){if(!hasReg()){$('demSt').textContent='Prima scegli la regione.';$('reg').focus();return}go(2)}else if(scr===2){if(!parsePos($('pos').value)){if($('cellMode').classList.contains('a'))$('selCard').innerHTML='<div class="card"><b>Seleziona prima una cella</b> dall\'archivio oppure usa Coordinate o Sulla mappa.</div>';else $('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}go(3)}else if(scr===3){if(!tagOk()){$('azErr').scrollIntoView({block:'center'});return}$('btnRun').click()}else if(scr===6)go(4);else if(scr===4)showMap(true);else go(2)};
 // ---- valori suggeriti (si spengono appena li modifichi)
 const BANDS=[[/\bn?78\b|3[.,]?5\s*ghz|3500|3600|3700/i,'3500 MHz',2],[/\bn?28\b|\b700\b/i,'700 MHz',10],[/\bb?20\b|\b800\b/i,'800 MHz',10],[/\bb?8\b|\b900\b/i,'900 MHz',10],[/\bb?3\b|1800/i,'1800 MHz',5],[/\bb?1\b|2100/i,'2100 MHz',5],[/\bb?(7|38)\b|2600/i,'2600 MHz',3]];
 const TECR={'2G':15,'3G':12,'4G':8,'5G':5};
@@ -1943,7 +1972,7 @@ async function buildFiles(){collect=[];try{await({pdf:$('btnPdf'),tif:$('btnTif'
 $('btnSave').onclick=async()=>{const fs=await buildFiles();if(!fs.length)return;for(const f of fs){dl(f,f.name);await new Promise(r=>setTimeout(r,500))}$('expSt').textContent=`Salvato: ${fs.map(f=>f.name).join(', ')}`};
 $('btnShare').onclick=async()=>{
  const fs=await buildFiles();if(!fs.length)return;
- const rs=results.filter(r=>r.sel),txt=rs.map(r=>`Intervisibilità ${r.name}${r.cgi?' ('+r.cgi+')':''}: az ${r.bw>=360?'360°':(+r.az.toFixed(1))+'° apert. '+(+r.bw.toFixed(1))+'°'}, raggio ${r.R/1000} km, ${r.area.toFixed(2)} km² in vista`).join('\n');
+ const rs=results.filter(r=>r.sel),txt=rs.map(r=>r.kind==='pc'?`${r.name} (${r.cells.map(c=>c.name).join(' > ')}): ricostruzione indicativa`:r.kind==='ov'?`${r.name}: ${r.area.toFixed(2)} km² in vista da tutte`:`Intervisibilità ${r.name}${r.cgi?' ('+r.cgi+')':''}: az ${r.bw>=360?'360°':(+r.az.toFixed(1))+'° apert. '+(+r.bw.toFixed(1))+'°'}, raggio ${r.R/1000} km, ${r.area.toFixed(2)} km² in vista`).join('\n');
  const tries=[fs];
  // alcuni Android non accettano .kml/.geojson: si riprova come .json o .txt mantenendo il nome
  if(expF==='kml'||expF==='geo')tries.push(fs.map(f=>new File([f],f.name+(expF==='geo'?'.json':'.txt'),{type:expF==='geo'?'application/json':'text/plain'})));
@@ -1962,9 +1991,17 @@ async function tileImg(u){const v=u+(u.includes('?')?'&':'?')+'pdf=1';let r;try{
  if(!r||!r.ok){try{r=await fetch(v,{mode:'cors',cache:'reload'})}catch{r=null}}
  if(!r||!r.ok)throw 0;return createImageBitmap(await r.blob())}
 function sectorPts(r,extra=0){const pts=[];if(r.bw>=360||r.bw+2*(extra)>=360){for(let b=0;b<=360;b+=3)pts.push(dest(r.lat,r.lon,b,r.R))}else{pts.push([r.lat,r.lon]);const s0=r.az-r.bw/2-extra;for(let b=s0;b<=s0+r.bw+2*extra+0.01;b+=Math.max(1,(r.bw+2*extra)/90))pts.push(dest(r.lat,r.lon,b,r.R));pts.push([r.lat,r.lon])}return pts}
+function pcRowsPdf(r){const out=[],MAX=10,spdT={6:'a piedi',25:'in bicicletta',110:'in auto'}[r.spd]||'a piedi';
+ r.ag.slice(0,MAX).forEach((a,i)=>{const c=r.cells[a.u],h=i?r.hops[i-1]:null;let note='';
+  if(h){note=` · +${pcDur(h.dt)}`;if(!h.same)note+=h.area>0?` · zona di passaggio ${h.area.toFixed(2)} km quadrati`:h.bad?` · NON PLAUSIBILE: almeno ${(h.gap/1000).toFixed(1)} km senza zona in comune (${spdT})`:` · nessuna zona in comune, almeno ${(h.gap/1000).toFixed(1)} km`}
+  out.push([`${i+1}. ${pcTime(a.t,r.ag[0].t)}`,c.name+note])});
+ if(r.ag.length>MAX)out.push(['…',`altri ${r.ag.length-MAX} agganci (vedi l'app)`]);
+ out.push(['Celle',`${r.cells.length} · lobi laterali ${r.side?'considerati':'non considerati'} · DEM ${r.src.join(', ')}`]);
+ out.push(['ATTENZIONE','Ricostruzione indicativa: la sequenza delle antenne non è la strada percorsa e le zone di passaggio sono ipotesi. Non sostituisce la valutazione dell\'operatore TAS.']);
+ return out}
 async function mapCanvas(r,CW,CH){
  // estensione: settore (con lobi laterali) + margine stretto, poi zoom frazionario per riempire il riquadro
- const pts=r.kind==='ov'?r.cells.flatMap(c=>sectorPts(c,c.side||0)):sectorPts(r,r.side||0);const la0=Math.min(...pts.map(p=>p[0])),la1=Math.max(...pts.map(p=>p[0])),lo0=Math.min(...pts.map(p=>p[1])),lo1=Math.max(...pts.map(p=>p[1]));
+ const pts=r.kind==='ov'||r.kind==='pc'?r.cells.flatMap(c=>sectorPts(c,c.side||0)):sectorPts(r,r.side||0);const la0=Math.min(...pts.map(p=>p[0])),la1=Math.max(...pts.map(p=>p[0])),lo0=Math.min(...pts.map(p=>p[1])),lo1=Math.max(...pts.map(p=>p[1]));
  let z=17;for(;z>6;z--){const[a,b]=toPx(la1,lo0,z),[c,d]=toPx(la0,lo1,z);if((c-a)*1.08<=CW&&(d-b)*1.08<=CH)break}
  z=Math.min(18,z+1);
  const[ax0,ay0]=toPx(la1,lo0,z),[ax1,ay1]=toPx(la0,lo1,z),k=Math.max(1,(ax1-ax0)*1.08/CW,(ay1-ay0)*1.08/CH);
@@ -1975,7 +2012,7 @@ async function mapCanvas(r,CW,CH){
  for(const tpl of layers){const imgs=[];for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const u=tpl.replace('{z}',z).replace('{x}',tx).replace('{y}',ty);imgs.push(tileImg(u).then(im=>({im,tx,ty})).catch(()=>{failed++;return null}))}
   for(const t of await Promise.all(imgs))if(t)g.drawImage(t.im,t.tx*256-x0,t.ty*256-y0)}
  const{E0,N0,cell,Wd,Hd,epsg}=r.G,f=fitGrid(x0,y0,x0+BW,y0+BH,(x,y)=>{const ll=toLL(x,y,z);return toUTM(ll[0],ll[1],epsg)});
- const ov=g.getImageData(0,0,BW,BH),d=ov.data,hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),cG=r.kind==='ov'?hx(r.col):[0,176,80],cL=r.kind==='ov'?hx(r.colL):[224,27,27];
+ const ov=g.getImageData(0,0,BW,BH),d=ov.data,hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),cG=r.kind==='ov'||r.kind==='pc'?hx(r.col):[0,176,80],cL=r.kind==='ov'||r.kind==='pc'?hx(r.colL):[224,27,27];
  for(let j=0;j<BH;j++)for(let i=0;i<BW;i++){const[e,n]=f(x0+i+.5,y0+j+.5),a=Math.floor((e-E0)/cell),b=Math.floor((N0-n)/cell);if(a<0||b<0||a>=Wd||b>=Hd)continue;const v=r.vis[b*Wd+a];if(v!==2&&v!==4&&v!==3)continue;
   const q=(j*BW+i)*4,c=v===2?cG:v===4?cL:[120,120,120],al=v===3?.35:.55;d[q]=d[q]*(1-al)+c[0]*al;d[q+1]=d[q+1]*(1-al)+c[1]*al;d[q+2]=d[q+2]*(1-al)+c[2]*al}
  g.putImageData(ov,0,0);
@@ -1983,6 +2020,13 @@ async function mapCanvas(r,CW,CH){
  const line=(ps,col,w,dash)=>{g.save();g.strokeStyle=col;g.lineWidth=w*k;g.setLineDash((dash||[]).map(v=>v*k));g.beginPath();ps.forEach((p,q)=>{const[x,y]=P(p[0],p[1]);q?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.restore()};
  const ant=(la,lo)=>{const[px,py]=P(la,lo);g.fillStyle='#ffe600';g.strokeStyle='#000';g.lineWidth=3*k;g.beginPath();g.arc(px,py,9*k,0,7);g.fill();g.stroke()};
  if(r.kind==='ov'){for(const c of r.cells){line(sectorPts(c),'#ffffff',4);line(sectorPts(c),'#ff7a00',2,[10,6]);ant(c.lat,c.lon)}}
+ else if(r.kind==='pc'){for(const c of r.cells){line(sectorPts(c),'#ffffff',3);line(sectorPts(c),'#555555',1.5,[8,6])}
+  const seq=r.ag.map(a=>[r.cells[a.u].lat,r.cells[a.u].lon]);line(seq,'#ffffff',5);line(seq,'#222222',2.5,[12,9]);
+  const num=new Map();r.ag.forEach((a,i)=>{const o=num.get(a.u)||{n:[],i};o.n.push(i+1);o.i=i;num.set(a.u,o)});
+  for(const[u,o]of num){const c=r.cells[u],[px,py]=P(c.lat,c.lon),t=o.n.join('·');g.font=`bold ${15*k}px sans-serif`;const w=Math.max(26*k,g.measureText(t).width+12*k);
+   g.fillStyle=pcCol(o.i,r.ag.length);g.strokeStyle='#fff';g.lineWidth=3*k;g.beginPath();if(g.roundRect)g.roundRect(px-w/2,py-13*k,w,26*k,13*k);else g.rect(px-w/2,py-13*k,w,26*k);g.fill();g.stroke();
+   g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,px,py+1*k)}
+  for(const h of r.hops)if(h.c){const[px,py]=P(h.c[0],h.c[1]),t=pcTime(r.ag[h.k].t,r.ag[0].t);g.font=`bold ${13*k}px sans-serif`;const w=g.measureText(t).width+10*k;g.fillStyle='#fff';g.fillRect(px-w/2,py-10*k,w,20*k);g.fillStyle='#a3121b';g.textAlign='center';g.textBaseline='middle';g.fillText(t,px,py+1*k)}}
  else{line(sectorPts(r),'#ffffff',5);line(sectorPts(r),'#00b050',2.5,[14,8]);
  if(r.side&&r.bw<360){line(sectorPts(r,r.side),'#ffffff',4);line(sectorPts(r,r.side),'#e01b1b',2,[6,8])}
  if(r.bw<360)line([[r.lat,r.lon],dest(r.lat,r.lon,r.az,r.R)],'#00b050',2);ant(r.lat,r.lon)}
@@ -2014,25 +2058,25 @@ $('btnPdf').onclick=async()=>{
  for(let n=0;n<rs.length;n++){const r=rs[n];if(n)doc.addPage();
   $('expSt').textContent=`Preparo il PDF: pagina ${n+1} di ${rs.length}…`;
   doc.setFillColor(163,18,27);doc.rect(0,0,210,22,'F');if(logo)doc.addImage(logo,'PNG',8,3,16,16);
-  doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(r.kind==='ov'?'Sovrapposizione di più celle telefoniche':'Intervisibilità speditiva da cella telefonica',28,11);
+  doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(r.kind==='pc'?'Percorso nel tempo da celle telefoniche':r.kind==='ov'?'Sovrapposizione di più celle telefoniche':'Intervisibilità speditiva da cella telefonica',28,11);
   doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.text('Vigili del Fuoco · Topografia Applicata al Soccorso',28,17);
   doc.setFontSize(9);doc.text(r.date.toLocaleString('it-IT'),202,17,{align:'right'});
   const{cv,failed}=await mapCanvas(r,1800,1500);if(failed)warn++;
   doc.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',10,26,190,158.3);doc.setDrawColor(60);doc.setLineWidth(.3);doc.rect(10,26,190,158.3);
   let y=190;doc.setTextColor(0);doc.setFontSize(9);
-  const leg=r.kind==='ov'?[[255,122,0,'In vista da tutte le celle'],[255,210,63,'In vista da almeno 2 celle']].slice(0,r.cells.length>2?2:1):[[0,176,80,'In vista – lobo principale'],[224,27,27,'In vista – lobi laterali'],[150,150,150,'DEM mancante']].filter((x,i)=>i===0||(i===1&&r.side)||(i===2&&r.miss>0.001));
+  const leg=r.kind==='pc'?[[163,18,27,'Zona di passaggio tra due celle'],[74,120,200,'Zona di una cella del percorso']]:r.kind==='ov'?[[255,122,0,'In vista da tutte le celle'],[255,210,63,'In vista da almeno 2 celle']].slice(0,r.cells.length>2?2:1):[[0,176,80,'In vista – lobo principale'],[224,27,27,'In vista – lobi laterali'],[150,150,150,'DEM mancante']].filter((x,i)=>i===0||(i===1&&r.side)||(i===2&&r.miss>0.001));
   let lx=10;for(const[a,b,c,t]of leg){doc.setFillColor(a,b,c);doc.rect(lx,y-3,5,4,'F');doc.text(t,lx+7,y);lx+=62}
   doc.setFillColor(255,230,0);doc.setDrawColor(0);doc.circle(lx+2,y-1,1.8,'FD');doc.text('Antenna',lx+6,y);
   y+=7;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(r.name+(r.cgi?'  ('+r.cgi+')':''),10,y);
   y+=2;doc.setFont('helvetica','normal');doc.setFontSize(9.5);
   const [E,N]=toUTM(r.lat,r.lon,r.G.epsg);
-  const rows=r.kind==='ov'?[...r.cells.map((c,ix)=>[`Cella ${ix+1}`,`${c.name} · ${c.bw>=360?'360°':'az '+(+c.az.toFixed(1))+'° apert. '+(+c.bw.toFixed(1))+'°'} · raggio ${c.R/1000} km`]),['Area in vista da tutte',r.area.toFixed(2)+' km quadrati'],...(r.cells.length>2?[['Area da almeno 2',r.areaL.toFixed(2)+' km quadrati']]:[]),['Lobi laterali',r.side?'considerati':'non considerati'],['DEM',r.src.join(', ')]]:[...(r.cell?[['Cella',[r.cell.op,r.cell.tec,r.cell.lacci?'LAC-CI '+r.cell.lacci:''].filter(Boolean).join(' · ')],...(r.cell.ind?[['Indirizzo sito',r.cell.ind]]:[])]:[]),['Coordinate antenna',`${r.lat.toFixed(6)}, ${r.lon.toFixed(6)} (WGS84)`],['UTM '+r.G.epsg.slice(-2)+'N',`E ${E.toFixed(0)}   N ${N.toFixed(0)}`],['MGRS',llToMgrs(r.lat,r.lon)],['Quota suolo antenna',r.z0.toFixed(1)+' m s.l.m.'],
+  const rows=r.kind==='pc'?pcRowsPdf(r):r.kind==='ov'?[...r.cells.map((c,ix)=>[`Cella ${ix+1}`,`${c.name} · ${c.bw>=360?'360°':'az '+(+c.az.toFixed(1))+'° apert. '+(+c.bw.toFixed(1))+'°'} · raggio ${c.R/1000} km`]),['Area in vista da tutte',r.area.toFixed(2)+' km quadrati'],...(r.cells.length>2?[['Area da almeno 2',r.areaL.toFixed(2)+' km quadrati']]:[]),['Lobi laterali',r.side?'considerati':'non considerati'],['DEM',r.src.join(', ')]]:[...(r.cell?[['Cella',[r.cell.op,r.cell.tec,r.cell.lacci?'LAC-CI '+r.cell.lacci:''].filter(Boolean).join(' · ')],...(r.cell.ind?[['Indirizzo sito',r.cell.ind]]:[])]:[]),['Coordinate antenna',`${r.lat.toFixed(6)}, ${r.lon.toFixed(6)} (WGS84)`],['UTM '+r.G.epsg.slice(-2)+'N',`E ${E.toFixed(0)}   N ${N.toFixed(0)}`],['MGRS',llToMgrs(r.lat,r.lon)],['Quota suolo antenna',r.z0.toFixed(1)+' m s.l.m.'],
    ['Azimut / apertura',r.bw>=360?'non indicato (360°)':`${(+r.az.toFixed(1))}° / ${(+r.bw.toFixed(1))}°  (da ${(((r.az-r.bw/2)%360+360)%360).toFixed(0)}° a ${((r.az+r.bw/2)%360).toFixed(0)}°)`],
    ...(r.side?[['Lobi laterali',`+${r.side}° per lato`+(r.areaLs?`  ·  in vista sinistro ${r.areaLs[0].toFixed(2)}, destro ${r.areaLs[1].toFixed(2)} km quadrati`:'')]]:[]),['Raggio del lobo',r.R/1000+' km'],['Altezza antenna / ricevitore',`${r.hA} m / ${r.hT} m`],
    ['Curvatura terrestre',r.k>0?(r.k>1.3?'sì, rifrazione radio 4/3':r.k>1.1?'sì, rifrazione ottica 7/6':'sì, senza rifrazione'):'no'],
    ['Area in vista',`${r.area.toFixed(2)} km quadrati${r.side?'  +  '+r.areaL.toFixed(2)+' km quadrati nei lobi laterali':''}`],['DEM e passo calcolo',`${r.src.join(', ')} · ${r.G.cell} m`],
    ...(r.miss>0.001?[['ATTENZIONE',`DEM mancante sul ${(r.miss*100).toFixed(1)}% dell'area: risultato non affidabile in quelle zone`]]:[])];
-  const ls=rows.length>11?Math.min(5.6,(277-y)/rows.length):5.6;for(const[k,v]of rows){y+=ls;doc.setTextColor(90);doc.text(k,10,y);doc.setTextColor(0);doc.text(String(v),62,y,{maxWidth:138})}
+  const RL=rows.map(([k,v])=>doc.splitTextToSize(String(v),138)),nl=RL.reduce((a,l)=>a+l.length,0),ls=Math.min(5.6,(277-y)/Math.max(1,rows.length+(nl-rows.length)*0.75));rows.forEach(([k],i)=>{y+=ls;doc.setTextColor(90);doc.text(k,10,y);doc.setTextColor(0);doc.text(RL[i],62,y,{lineHeightFactor:ls*0.75/(doc.getFontSize()*0.3528)});y+=(RL[i].length-1)*ls*0.75})
   doc.setFontSize(7.5);doc.setTextColor(110);
   doc.text('Stima speditiva della visibilità radio diretta dall\'antenna (calcolo viewshed su DEM). Il telefono può agganciare la cella anche per riflessione o diffrazione fuori dalle zone colorate. Azimut e apertura dal tagliandino dell\'operatore.',10,279,{maxWidth:190});
   doc.setDrawColor(200);doc.setLineWidth(.2);doc.line(10,286,200,286);doc.setFontSize(7);doc.setTextColor(120);
@@ -2089,7 +2133,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.5.0';
+const APP_VER='2.6.0';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
