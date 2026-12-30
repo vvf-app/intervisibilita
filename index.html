@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#a3121b">
+<script>window.IS_TAB=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)>=600;if(IS_TAB)document.documentElement.classList.add('tab');</script>
 <script>(function(){var m=matchMedia('(prefers-color-scheme: dark)');function ap(){var p='auto';try{p=localStorage.getItem('tas-tema')||'auto'}catch(e){}var d=p==='dark'||(p==='auto'&&m.matches);document.documentElement.setAttribute('data-th',d?'dark':'light');var t=document.querySelector('meta[name=theme-color]');if(t)t.setAttribute('content',d?'#8e0f17':'#a3121b')}window.__tema=ap;ap();if(m.addEventListener)m.addEventListener('change',ap);else if(m.addListener)m.addListener(ap)})()</script>
 <title>TAS · Intervisibilità</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -291,7 +292,9 @@ html[data-th=dark] .btn:disabled{opacity:.4}
 }
 #rotOv{display:none;position:fixed;inset:0;z-index:9500;background:var(--red);color:#fff;align-items:center;justify-content:center;text-align:center;padding:20px}
 #rotOv div{display:flex;flex-direction:column;align-items:center;gap:10px}#rotOv b{font-size:20px}#rotOv span{opacity:.9}
-@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#rotOv{display:flex}}
+@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){html:not(.tab) #rotOv{display:flex}}
+@media (orientation:portrait){html.tab #rotOv{display:flex}}
+html.tab #rotOv svg{transform:rotate(90deg)}
 i.ip,i.ia,i.ic,i.ir,i.id,i.il,i.it,i.ix,i.iu,i.iv,i.iok,i.ibad,i.iw,i.iplus,i.ish,i.ich{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;flex:none}
 i.ip{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z'/%3E%3Ccircle cx='12' cy='10' r='2.6'/%3E%3C/svg%3E")}
 i.ia{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 11v10M8.5 21h7M12 11l-3.5 10M12 11l3.5 10'/%3E%3Ccircle cx='12' cy='8.5' r='1.6'/%3E%3Cpath d='M8.2 4.8a5.4 5.4 0 0 0 0 7.4M15.8 4.8a5.4 5.4 0 0 1 0 7.4'/%3E%3C/svg%3E")}
@@ -344,7 +347,7 @@ i.ich.op{transform:rotate(90deg)}
 <button class="gskip" id="gateSkip" type="button">Continua dal browser senza installare</button>
 <p class="gs gsmall">Funziona lo stesso, ma il telefono potrebbe cancellare da solo archivio celle e DEM salvati. Installala appena puoi.</p>
 </div></div>
-<div id="rotOv"><div><svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M29 46h6"/><path d="M50 20a14 14 0 0 1 4 10"/><path d="M54 30l-3-3M54 30l3-3"/></svg><b>Ruota il telefono in verticale</b><span>L'app si usa solo in verticale.</span></div></div>
+<div id="rotOv"><div><svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M29 46h6"/><path d="M50 20a14 14 0 0 1 4 10"/><path d="M54 30l-3-3M54 30l3-3"/></svg><b id="rotT">Ruota il telefono in verticale</b><span id="rotS">L'app si usa solo in verticale.</span></div></div>
 <div id="pickHint" hidden><i class=ip></i><span>Tocca il punto dell'antenna</span><button id="pickNo" type="button">Annulla</button></div>
 <div id="updBar" hidden><span id="updTxt">Nuova versione disponibile</span><button id="updBtn">Aggiorna</button></div>
 <div id="app">
@@ -1944,8 +1947,11 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.4.3';
-try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch{}
+const APP_VER='2.4.4';
+if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
+// intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
+{let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
+try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock(IS_TAB?'landscape':'portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
  $('btnOpt').onclick=()=>{showMap(true);upd();shareFill();$('optAuto').checked=autoSave();$('optKeep').value=LS.get('tas-keep')||'0';$('optVer').textContent='Versione '+APP_VER;$('optDlg').showModal()};
  sw.onclick=e=>{const b=e.target.closest('button');if(!b)return;try{localStorage.setItem('tas-tema',b.dataset.t)}catch(_){}window.__tema();upd()};
