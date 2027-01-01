@@ -182,9 +182,7 @@ html[data-th=dark] .bsel .lab.on{background:#4a1a1e;color:#ff8a8e}
 #steps button.on{background:var(--red);color:#fff}
 #steps button.ok:not(.on){color:var(--red)}
 .scr{display:none}.scr.on{display:block}
-@media (min-width:761px){#panel{overflow:hidden;overscroll-behavior:none;touch-action:pan-y}#panel>.scr.on{overflow-y:auto;flex:1 1 0;min-height:0;overscroll-behavior:none}#top,#foot{touch-action:none}}
-/* la pagina intera non deve mai muoversi col dito (iPad/Safari la fa rimbalzare) */
-html,body{overflow:hidden}body{position:fixed;inset:0;width:100%}
+@media (min-width:761px){#panel{overflow:hidden;overscroll-behavior:none}#panel>.scr.on{overflow-y:auto;flex:1 1 0;min-height:0;overscroll-behavior:none}}
 #foot{display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:8px 14px 14px;position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line)}
 #foot .btn{margin:0}
 #panel{display:flex;flex-direction:column}#panel>.scr.on{flex:1}
@@ -774,12 +772,13 @@ const showMap=full=>{if(!mq.matches)return;const A=$('app');if(full)A.classList.
 // menu a scomparsa (telefono)
 function setTopH(){document.documentElement.style.setProperty('--toph',($('top').getBoundingClientRect().height||100)+'px')}
 addEventListener('resize',setTopH);
-function placeTop(){setTimeout(setTopH,80);if(mq.matches)$('app').prepend($('top'));else $('panel').insertBefore($('top'),$('panel').firstElementChild.nextElementSibling);setTimeout(()=>map.invalidateSize(),60)}
+function placeTop(){setTimeout(setTopH,80);if(!mq.matches){const P=$('panel');P.style.transform='';P.style.maxHeight='';P.classList.remove('drag')}if(mq.matches)$('app').prepend($('top'));else $('panel').insertBefore($('top'),$('panel').firstElementChild.nextElementSibling);setTimeout(()=>map.invalidateSize(),60)}
 mq.addEventListener?mq.addEventListener('change',placeTop):mq.addListener(placeTop);placeTop();
 $('openBtn').onclick=()=>showMap(false);
 {let y0=null,dy=0,drag=false,fromGrab=false,h0=0,mh=0;const P=$('panel');
  const maxH=()=>innerHeight-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph'))||100);
- P.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;dy=0;drag=false;fromGrab=!!e.target.closest('#grab')},{passive:true});
+ P.addEventListener('touchstart',e=>{if(!mq.matches){y0=null;drag=false;return}// il trascinamento del menu esiste solo sul telefono (menu dal basso); su tablet e PC il menu laterale è fermo
+  y0=e.touches[0].clientY;dy=0;drag=false;fromGrab=!!e.target.closest('#grab')},{passive:true});
  let raf=0,pend=null;const paint=()=>{raf=0;if(pend){pend();pend=null}};const later=f=>{pend=f;if(!raf)raf=requestAnimationFrame(paint)};
  P.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;
   const big=$('app').classList.contains('big');
@@ -2190,10 +2189,9 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.7.4';
+const APP_VER='2.7.6';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
-{const F=$('foot');F.addEventListener('touchmove',e=>{if(!mq.matches&&e.cancelable)e.preventDefault()},{passive:false})}
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
 try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock(IS_TAB?'landscape':'portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
