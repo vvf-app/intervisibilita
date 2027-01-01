@@ -182,7 +182,9 @@ html[data-th=dark] .bsel .lab.on{background:#4a1a1e;color:#ff8a8e}
 #steps button.on{background:var(--red);color:#fff}
 #steps button.ok:not(.on){color:var(--red)}
 .scr{display:none}.scr.on{display:block}
-@media (min-width:761px){#panel{overflow:hidden;overscroll-behavior:none}#panel>.scr.on{overflow-y:auto;flex:1 1 0;min-height:0;overscroll-behavior:contain}}
+@media (min-width:761px){#panel{overflow:hidden;overscroll-behavior:none;touch-action:pan-y}#panel>.scr.on{overflow-y:auto;flex:1 1 0;min-height:0;overscroll-behavior:none}#top,#foot{touch-action:none}}
+/* la pagina intera non deve mai muoversi col dito (iPad/Safari la fa rimbalzare) */
+html,body{overflow:hidden}body{position:fixed;inset:0;width:100%}
 #foot{display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:8px 14px 14px;position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line)}
 #foot .btn{margin:0}
 #panel{display:flex;flex-direction:column}#panel>.scr.on{flex:1}
@@ -452,7 +454,7 @@ i.ich.op{transform:rotate(90deg)}
 <div><label for="angB">Apertura ° (orario) <span class="sug" id="angBSug">suggerito</span></label><input id="angB" inputmode="decimal" placeholder="60"></div>
 </div>
 <div class="row"><div><label for="rng">Raggio del lobo km <span class="sug" id="rngSug">suggerito</span></label><input id="rng" inputmode="decimal" value="8"></div><div class="note" style="align-self:end" id="rngWhy">Distanza massima del calcolo (max 40 km).</div></div>
-<div class="row"><div><label for="hA">Altezza antenna m <span class="sug" id="hASug">dal CSV</span></label><input id="hA" inputmode="decimal" value="25"></div><div><label for="hT">Altezza ricevitore m <span class="sug" id="hTSug">suggerito</span></label><input id="hT" inputmode="decimal" value="2"></div></div>
+<div class="row"><div><label for="hA">Altezza antenna m <span class="sug" id="hASug">suggerito</span></label><input id="hA" inputmode="decimal" value="30"></div><div><label for="hT">Altezza ricevitore m <span class="sug" id="hTSug">suggerito</span></label><input id="hT" inputmode="decimal" value="2"></div></div>
 <div class="utm" id="angInfo"></div>
 <label class="chk big" id="sideLab"><input type="checkbox" id="sideOn"><span><b>Includi i lobi laterali</b><small>Aggiunge ai lati del lobo una fascia in rosso</small></span></label>
 <div class="row" id="sideBox" hidden><div><label for="sideDeg">Gradi in più per lato</label><input id="sideDeg" inputmode="decimal" value="30"></div><div class="note" style="align-self:end">Lobo principale in verde, lobi laterali in rosso.</div></div>
@@ -1152,7 +1154,7 @@ function popOpts(w){const M=map.getContainer().getBoundingClientRect();let t=10,
  for(const el of map.getContainer().querySelectorAll('.leaflet-bottom .leaflet-control')){const r=el.getBoundingClientRect();if(r.height&&r.width<M.width*.6)b=Math.max(b,M.bottom-r.top+6)}
  {const o=$('openBtn').getBoundingClientRect();if(o.height&&o.top<M.bottom)b=Math.max(b,M.bottom-o.top+8)}
  const P=$('panel').getBoundingClientRect();if(mq.matches&&!$('app').classList.contains('full')&&P.top<M.bottom&&P.top>M.top)b=Math.max(b,M.bottom-P.top+10);
- const mh=Math.max(120,Math.round(M.height-t-b-40));return{maxWidth:Math.min(w||260,M.width-40),maxHeight:mh,autoPan:true,autoPanPaddingTopLeft:L.point(10,t),autoPanPaddingBottomRight:L.point(10,b),keepInView:true}}
+ const mh=Math.max(120,Math.round(M.height-t-b-40));return{maxWidth:Math.min(w||260,M.width-40),maxHeight:mh,autoPan:true,autoPanPaddingTopLeft:L.point(10,t),autoPanPaddingBottomRight:L.point(10,b)}}
 function sitePopup(c){const k=c.lat.toFixed(4)+','+c.lon.toFixed(4),here=CELLS.filter(x=>x.lat.toFixed(4)+','+x.lon.toFixed(4)===k);
  const d=document.createElement('div');d.style.maxHeight='240px';d.style.overflow='auto';
  d.innerHTML=(here.length>1?`<b>${here.length} celle su questo sito</b>`:'')+here.map((x,i)=>`<div style="padding:5px 0;${i?'border-top:1px dashed #ccc':''}"><span style="color:${OPS[opOf(x)]}">●</span> <b>${esc(x.nome||x.cgi||'Cella')}</b><br>${esc(opOf(x))} ${esc(tecOf(x))} · az ${isFinite(x.az)?x.az+'°':'?'}${x.cgi?'<br>'+esc(x.cgi):''}${x.ind?'<br>'+esc(x.ind):''}<br><button data-use="${i}" style="margin-top:4px;border:0;background:#a3121b;color:#fff;border-radius:6px;padding:6px 10px">Usa per il calcolo</button> <button data-inf="${i}" style="border:0;background:#eee;border-radius:6px;padding:6px 10px">Dettagli</button></div>`).join('');
@@ -1305,7 +1307,7 @@ function renderSel(){const p=parsePos($('pos').value);if(!p)return;const c=selCe
  $('sbChange').onclick=()=>cellChange();
  if($('sbSave'))$('sbSave').onclick=()=>$('btnSaveCell').click()}
 function cellChange(){const m=store.get('cellmode')||'a';selCell=null;clearCell();$('q').value='';$('hits').innerHTML='';setMode(m);try{renderCard()}catch{}try{drawCellLayer()}catch{}cellView()}
-function cellPick(){cellChosen=true;cellEditing=false;const p=parsePos($('pos').value);cellView();if(p)centerCell(p)}
+function cellPick(){if(!selCell)sugManual();cellChosen=true;cellEditing=false;const p=parsePos($('pos').value);cellView();if(p)centerCell(p)}
 $('btnOkCell').onclick=()=>{if(parsePos($('pos').value))cellPick()};
 $('btnEditOk').onclick=()=>{if(!parsePos($('pos').value)){$('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}cellEditing=false;setMode(prevMode);updPos(false);cellPick()};
 // la cella appena scelta va al centro della parte di mappa che si vede davvero (sotto i tasti, sopra il menu)
@@ -1396,7 +1398,7 @@ const MOVE_MAX=30;
 function manualMoved(){if(!$('cellMode').classList.contains('m')||editCell||!selCell)return;const p=parsePos($('pos').value);if(!p)return;
  const d=distLL(selCell.lat,selCell.lon,p[0],p[1]),nm=selCell.nome||selCell.cgi||'dell\'archivio';
  if(d<=MOVE_MAX){diag(`Spostata di ${d.toFixed(0)} m: resta la cella ${nm}`,3500);return}
- selCell=null;$('cgi').value='';$('name').value='';$('azHint').textContent='';try{renderCard()}catch{}try{drawCellLayer()}catch{}
+ selCell=null;$('cgi').value='';$('name').value='';$('azHint').textContent='';sugManual();try{renderCard()}catch{}try{drawCellLayer()}catch{}
  diag(`Spostata di ${d<1000?d.toFixed(0)+' m':(d/1000).toFixed(1).replace('.',',')+' km'}: non è più la cella ${nm}, tolti nome, CGI e dati dell'archivio`,5000)}
 // ---- inserimento coordinate per tipo ----
 function llToMgrs(lat,lon){const z=Math.floor((lon+180)/6)+1,[e,n]=proj4('EPSG:4326','EPSG:326'+z,[lon,lat]);const b=MGRS_B[Math.floor((lat+80)/8)];
@@ -1950,7 +1952,7 @@ function go(n){n=Math.max(1,Math.min(6,n));if(n>1&&n!==5&&!hasReg()){n=1;$('demS
  if((scr===2||scr===5)&&!cellsP)cellsReady();if(scr===2){if(!cellEditing&&parsePos($('pos').value)&&!cellChosen&&selCell)cellChosen=true;try{cellView()}catch{}}if(scr===3)sumCell();if(scr===5){storInfo();renderCellsLazy()}if(scr===4){if(!window.fflate)loadLib(LIB.fflate).catch(()=>{});if(!window.jspdf)loadLib(LIB.jspdf).catch(()=>{})}{const w=scr===5;if($('app').classList.contains('wide')!==w){$('app').classList.toggle('wide',w);setTimeout(()=>map.invalidateSize(),60)}}demTemp=false;cellTemp=false;try{drawDemLayer();drawCellLayer()}catch{}$('panel').scrollTop=0;{const o=document.querySelector('#panel>.scr.on');if(o)o.scrollTop=0}store.set('scr',scr)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)});
 $('prev').onclick=()=>go(scr===6?3:scr===4?6:scr-1);
-$('next').onclick=()=>{if(scr===1){if(!hasReg()){$('demSt').textContent='Prima scegli la regione.';$('reg').focus();return}go(2)}else if(scr===2){if(!parsePos($('pos').value)){if($('cellMode').classList.contains('a'))$('selCard').innerHTML='<div class="card"><b>Seleziona prima una cella</b> dall\'archivio oppure usa Coordinate o Sulla mappa.</div>';else $('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}if(cellEditing){cellEditing=false;setMode(prevMode);updPos(false)}cellChosen=true;cellView();go(3)}else if(scr===3){if(!tagOk()){$('azErr').scrollIntoView({block:'center'});return}$('btnRun').click()}else if(scr===6)go(4);else if(scr===4)showMap(true);else go(2)};
+$('next').onclick=()=>{if(scr===1){if(!hasReg()){$('demSt').textContent='Prima scegli la regione.';$('reg').focus();return}go(2)}else if(scr===2){if(!parsePos($('pos').value)){if($('cellMode').classList.contains('a'))$('selCard').innerHTML='<div class="card"><b>Seleziona prima una cella</b> dall\'archivio oppure usa Coordinate o Sulla mappa.</div>';else $('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}if(cellEditing){cellEditing=false;setMode(prevMode);updPos(false)}if(!cellChosen&&!selCell)sugManual();cellChosen=true;cellView();go(3)}else if(scr===3){if(!tagOk()){$('azErr').scrollIntoView({block:'center'});return}$('btnRun').click()}else if(scr===6)go(4);else if(scr===4)showMap(true);else go(2)};
 // ---- valori suggeriti (si spengono appena li modifichi)
 const BANDS=[[/\bn?78\b|3[.,]?5\s*ghz|3500|3600|3700/i,'3500 MHz',2],[/\bn?28\b|\b700\b/i,'700 MHz',10],[/\bb?20\b|\b800\b/i,'800 MHz',10],[/\bb?8\b|\b900\b/i,'900 MHz',10],[/\bb?3\b|1800/i,'1800 MHz',5],[/\bb?1\b|2100/i,'2100 MHz',5],[/\bb?(7|38)\b|2600/i,'2600 MHz',3]];
 const TECR={'2G':15,'3G':12,'4G':8,'5G':5};
@@ -1960,6 +1962,10 @@ function suggestRange(c){const txt=[c&&c.tec,...Object.entries((c&&c.extra)||{})
  for(const[re,lab]of BANDS)if(re.test(bandTxt)){if(t!=='—')why=`${t} (${lab})`;break}
  return{km,why}}
 function setSug(id,on){const e=$(id+'Sug');if(e)e.hidden=!on}
+// cella inserita a mano o toccata sulla mappa: tecnologia e altezza non note, quindi valori suggeriti da cella sconosciuta
+// (solo se il campo non è stato scritto a mano: un valore scritto da te resta)
+function sugManual(){const s=suggestRange(null);if(!$('rngSug').hidden||!$('rng').value){$('rng').value=s.km;setSug('rng',true);$('rngWhy').textContent=`Suggerito per ${s.why}. Indicativo: verifica sul tagliandino.`}
+ if(!$('hASug').hidden||!$('hA').value){$('hA').value=30;$('hASug').textContent='suggerito';setSug('hA',true)}}
 const KNOTE={'1.3333':'Suggerita per questo caso: le onde radio dei telefoni vengono piegate dall\'atmosfera, si usa un raggio terrestre di 4/3 (come la correzione atmosferica di Global Mapper).','1.1667':'Per la visibilità a occhio nudo. Per le celle telefoniche è suggerita la radio 4/3.','1':'Terra curva senza effetto dell\'atmosfera: dà meno zone in vista, la scelta più prudente. Suggerita: radio 4/3.','0':'Ignora la curvatura: accettabile solo entro pochi km. Suggerita: radio 4/3.'};
 function krefUpd(){$('krefNote').textContent=KNOTE[$('kref').value]||'';setSug('kref',$('kref').value==='1.3333')}
 $('kref').addEventListener('change',krefUpd);
@@ -1967,7 +1973,7 @@ $('kref').addEventListener('change',krefUpd);
 function applySuggest(c){
  $('bw').value=60;setSug('bw',true);$('angB').value=60;setSug('angB',true);
  const s=suggestRange(c);$('rng').value=s.km;setSug('rng',true);$('rngWhy').textContent=`Suggerito per ${s.why}. Indicativo: verifica sul tagliandino.`;
- if(c&&isFinite(c.h)&&c.h>0){$('hA').value=c.h;$('hASug').textContent='dal CSV';setSug('hA',true)}else{setSug('hA',false)}
+ if(c&&isFinite(c.h)&&c.h>0){$('hA').value=c.h;$('hASug').textContent='dal CSV';setSug('hA',true)}else{$('hA').value=30;$('hASug').textContent='suggerito';setSug('hA',true)}
  $('hT').value=2;setSug('hT',true);angInfo()}
 let angMode=store.get('angmode')||'az';
 function setAngMode(m,conv){const v=conv!==false?tagVals(true):null;angMode=m;store.set('angmode',m);
@@ -2184,9 +2190,10 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.7.1';
+const APP_VER='2.7.4';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
+{const F=$('foot');F.addEventListener('touchmove',e=>{if(!mq.matches&&e.cancelable)e.preventDefault()},{passive:false})}
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
 try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock(IS_TAB?'landscape':'portrait').catch(()=>{})}catch{}
 {const sw=$('themeSw'),cur=()=>{try{return localStorage.getItem('tas-tema')||'auto'}catch(e){return 'auto'}},upd=()=>{for(const b of sw.children)b.classList.toggle('on',b.dataset.t===cur())};
