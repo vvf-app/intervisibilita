@@ -1,5 +1,5 @@
 // Service worker TAS Intervisibilità: app offline, DEM e mappe in cache
-const V='tas-app-v114';
+const V='tas-app-v115';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192-v5.png','./icon-512-v5.png','./logo-v2.png','./apple-touch-icon-v5.png','./favicon-chiaro-v5.png','./favicon-scuro-v5.png','./regioni.json','./icon-maskable-v5.png',
  'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css','https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
  'https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js','https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js',
@@ -12,6 +12,9 @@ self.addEventListener('fetch',e=>{
  if(u.hostname.includes('elevation-tiles-prod')||u.pathname.includes('/elevation-tiles-prod/'))return e.respondWith(cacheFirst(e.request,'dem-z13'));
  if(/opentopomap\.org|openstreetmap\.org|arcgisonline\.com/.test(u.hostname))return e.respondWith(cacheFirst(e.request,'mappe'));
  if(u.origin===location.origin&&(e.request.mode==='navigate'||u.pathname.endsWith('index.html')))
-  return e.respondWith(fetch(u.origin+u.pathname,{cache:'no-store'}).then(r=>{if(r.ok)caches.open(V).then(c=>c.put('./index.html',r.clone()));return r}).catch(()=>caches.match('./index.html')));// sempre dalla rete, mai dalla cache del browser (GitHub la tiene 10 minuti)
+  {// pagina: dalla rete senza cache del browser; se la rete tarda più di 2,5 s si apre subito la copia salvata (l'aggiornamento arriva comunque)
+   const net=fetch(u.origin+u.pathname,{cache:'no-store'}).then(r=>{if(r.ok){const c=r.clone();caches.open(V).then(x=>x.put('./index.html',c))}return r});e.waitUntil(net.catch(()=>{}));
+   if(u.searchParams.has('v'))return e.respondWith(net.catch(()=>caches.match('./index.html')));
+   return e.respondWith((async()=>{const old=await caches.match('./index.html');if(!old)return net;const r=await Promise.race([net.catch(()=>null),new Promise(ok=>setTimeout(()=>ok(null),2500))]);return r&&r.ok?r:old})())}
  if(u.origin===location.origin||u.hostname==='cdn.jsdelivr.net')return e.respondWith(cacheFirst(e.request,V));
 });

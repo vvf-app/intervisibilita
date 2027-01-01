@@ -723,7 +723,9 @@ function parsePos(t){
 
 function parse1(t){const m=String(t).match(/(\d{1,3})\s*[°º:\s]\s*(\d{1,2})\s*['’′:\s]\s*(\d{1,2}(?:[.,]\d+)?)/);if(m)return(+m[1])+(+m[2])/60+num(m[3])/3600;return num(t)}
 // =================== IndexedDB ===================
-const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('tas-intervisibilita',2);r.onupgradeneeded=()=>{const d=r.result;for(const n of['celle','demmeta','demdata','risultati'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('tas-intervisibilita',3);r.onupgradeneeded=()=>{const d=r.result;for(const n of['celle','demmeta','demdata','risultati','risdata'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:'id'});
+  // i calcoli già salvati: griglie spostate in 'risdata', così all'avvio si leggono solo i dati leggeri
+  try{const t=r.transaction,rs=t.objectStore('risultati'),rd=t.objectStore('risdata');rs.openCursor().onsuccess=ev=>{const c=ev.target.result;if(!c)return;const o=c.value;if(o.vis||o.bits||o.tz){rd.put({id:o.id,vis:o.vis,bits:o.bits,tz:o.tz});delete o.vis;delete o.bits;delete o.tz;c.update(o)}c.continue()}}catch{}};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
  const run=async(s,m,f)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(s,m),st=t.objectStore(s);const q=f(st);t.oncomplete=()=>res(q&&'result'in q?q.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
  return{all:s=>run(s,'readonly',st=>st.getAll()),get:(s,k)=>run(s,'readonly',st=>st.get(k)),put:(s,v)=>run(s,'readwrite',st=>{(Array.isArray(v)?v:[v]).forEach(x=>st.put(x))}),del:(s,k)=>run(s,'readwrite',st=>{st.delete(k)}),delPrefix:(s,p)=>run(s,'readwrite',st=>{st.delete(IDBKeyRange.bound(p,p+'\uffff'))}),clear:s=>run(s,'readwrite',st=>{st.clear()})};
 })();
@@ -815,7 +817,7 @@ let regRect=null,regMask=null,REGPOLY=null;
 let allReg=null;
 function drawAll(){if(allReg){allReg.remove();allReg=null}if(!REGPOLY||hasReg())return;allReg=L.layerGroup();
  REG.forEach((r,i)=>{const rg=ringsOf(r);if(!rg)return;L.polygon(rg,{color:'#ffe600',weight:1.5,fillColor:'#a3121b',fillOpacity:.12}).bindTooltip(r[0],{sticky:true}).on('click',()=>{$('reg').value=i;showMap(false);setTimeout(()=>selReg(true),280)}).addTo(allReg)});allReg.addTo(map)}
-fetch('regioni.json').then(r=>r.ok?r.json():null).then(j=>{if(!j)return;REGPOLY=j;if(hasReg())selReg(false);else drawAll();refreshDemList();cellRegCache.clear();renderCells()}).catch(()=>{});
+fetch('regioni.json').then(r=>r.ok?r.json():null).then(j=>{if(!j)return;REGPOLY=j;if(hasReg())selReg(false);else drawAll();refreshDemList();cellRegCache.clear();cellsDirty=true;if(scr===5)renderCellsLazy()}).catch(()=>{});
 const ringsOf=r=>REGPOLY&&REGPOLY[r[0]]?REGPOLY[r[0]].map(ring=>ring.map(p=>[p[1],p[0]])):null;
 function inRings(rings,lat,lon){let c=false;for(const g of rings)for(let i=0,j=g.length-1;i<g.length;j=i++){const[a,b]=g[i],[c2,d]=g[j];if((a>lat)!==(c2>lat)&&lon<(d-b)*(lat-a)/(c2-a)+b)c=!c}return c}const hasReg=()=>$('reg').value!=='';
 const store={get:k=>{try{return localStorage.getItem('tas_'+k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem('tas_'+k,v)}catch{}}};
@@ -1097,7 +1099,8 @@ async function importDemFiles(files){const log=[];
 
 // =================== archivio celle ===================
 let CELLS=[];
-async function loadCells(){CELLS=await idb.all('celle').catch(()=>[]);cellRegCache.clear();renderCells();drawCellLayer(true);$('cellSt').textContent=CELLS.length?`${CELLS.length} celle in archivio.`:'Archivio vuoto: importa un CSV/Excel o salva celle a mano.';$('cellSt2').textContent=CELLS.length?(CELLS.length===1?'1 cella':CELLS.length+' celle')+' in archivio su questo dispositivo.':'Archivio vuoto su questo dispositivo.';if($('cellMode').classList.contains('a'))renderCard()}
+let cellsP=null;const cellsReady=()=>cellsP||(cellsP=loadCells());
+async function loadCells(){cellsP=cellsP||Promise.resolve();CELLS=await idb.all('celle').catch(()=>[]);cellRegCache.clear();cellsDirty=true;if(scr===5)renderCellsLazy();drawCellLayer(true);$('cellSt').textContent=CELLS.length?`${CELLS.length} celle in archivio.`:'Archivio vuoto: importa un CSV/Excel o salva celle a mano.';$('cellSt2').textContent=CELLS.length?(CELLS.length===1?'1 cella':CELLS.length+' celle')+' in archivio su questo dispositivo.':'Archivio vuoto su questo dispositivo.';if($('cellMode').classList.contains('a'))renderCard()}
 // ---- archivio celle: operatori, mappa, elenco
 let editCell=null;
 const OPS={TIM:'#0057b8',Vodafone:'#e30613',WindTre:'#f39200',Iliad:'#5c2d91',Altro:'#6b6b6b'};
@@ -1128,7 +1131,8 @@ let cellSty='';function cellStyle(){const z=map.getZoom(),r=z<9?2:z<11?3:z<13?5:
  if(z>=12){if(!cellLayer.hasLayer(azLines))cellLayer.addLayer(azLines)}else cellLayer.removeLayer(azLines)}
 map.on('zoomend',()=>{if(cellDots.length)cellStyle()});
 let cellDrawn=null,cellSig='';
-function drawCellLayer(force){const L0=scr===5&&dataMode==='c'?(cellFilt||CELLS):(scr===2&&selCell?[selCell]:CELLS);const sig=L0.length+':'+(L0===CELLS?'all':L0.slice(0,5).map(c=>c.id).join());if(!force&&sig===cellSig&&cellDrawn)return updCellVis();cellSig=sig;cellDrawn=L0;
+function cellsWanted(){return (scr===5&&dataMode==='c'&&cellChk)||(scr===2&&$('cellMode').classList.contains('a'))||cellTemp}
+function drawCellLayer(force){if(!cellsWanted()){cellLayer.remove();cellSig='';cellDrawn=null;setTimeout(mapInfoUpd,0);return}const L0=scr===5&&dataMode==='c'?(cellFilt||CELLS):(scr===2&&selCell?[selCell]:CELLS);const sig=L0.length+':'+(L0===CELLS?'all':L0.slice(0,5).map(c=>c.id).join());if(!force&&sig===cellSig&&cellDrawn)return updCellVis();cellSig=sig;cellDrawn=L0;
  cellLayer.clearLayers();azLines.clearLayers();cellDots.length=0;cellSty='';
  for(const c of L0){const col=OPS[opOf(c)];
   if(isFinite(c.az))L.polyline([[c.lat,c.lon],dest(c.lat,c.lon,c.az,400)],{renderer:cellRen,color:col,weight:3,interactive:false}).addTo(azLines);
@@ -1141,7 +1145,7 @@ function mapInfoUpd(){const el=document.getElementById('mapInfo');if(!el)return;
   else{const f=[$('cellReg').value,$('cellOp').value,$('cellTec').value,$('cellQ').value.trim()&&'"'+$('cellQ').value.trim()+'"'].filter(Boolean);t.push(`Celle: ${cellDrawn.length.toLocaleString('it-IT')} di ${n}`+(f.length?' – filtro '+f.join(', '):''))}}
  if(demLayer._map&&demDrawn){const f=[$('demReg').value,$('demQ').value.trim()].filter(Boolean);t.push(demDrawn.length===demMetas.length?`DEM: tutti (${demMetas.length})`:`DEM: ${demDrawn.length} di ${demMetas.length}`+(f.length?' – filtro '+f.join(', '):''))}}catch{}
  el.textContent=t.join(' · ')}
-function updCellVis(){setTimeout(mapInfoUpd,0);const on=cellDrawn&&cellDrawn.length&&((scr===5&&dataMode==='c'&&cellChk)||(scr===2&&$('cellMode').classList.contains('a'))||cellTemp);on?cellLayer.addTo(map):cellLayer.remove();$('cellShow').checked=cellChk}
+function updCellVis(){setTimeout(mapInfoUpd,0);if(!cellDrawn&&cellsWanted()&&CELLS.length)return drawCellLayer(true);const on=cellDrawn&&cellDrawn.length&&cellsWanted();on?cellLayer.addTo(map):cellLayer.remove();$('cellShow').checked=cellChk}
 // spazio libero della mappa per i fumetti: sotto i tasti in alto e sopra il menu in basso (telefono)
 function popOpts(w){const M=map.getContainer().getBoundingClientRect();let t=10,b=10;
  for(const el of map.getContainer().querySelectorAll('.leaflet-top .leaflet-control')){const r=el.getBoundingClientRect();if(r.height)t=Math.max(t,r.bottom-M.top+10)}
@@ -1158,6 +1162,7 @@ function useForCalc(c){useCell(c);setMode('a');go(2);showMap(false)}
 // elenco
 let cellDet=null,cellPage=1,cellFilt=null;const CPAGE=20;
 function fillSel(id,vals,lab){const s=$(id),cur=s.value;s.innerHTML=`<option value="">${lab}</option>`+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')}
+let cellsDirty=true;function renderCellsLazy(){if(cellsDirty){cellsDirty=false;renderCells()}}
 function renderCells(){
  const n=CELLS.length;$('cellBox').hidden=!n;
  if(!n){$('cellStat').innerHTML='<div class="card info">Nessuna cella in archivio su questo dispositivo.<br><span class="k">Importa il file delle celle (CSV o Excel) oppure salvale a mano dalla schermata Cella.</span></div>';return}
@@ -1604,8 +1609,12 @@ const RKEYS=['kind','cells','ag','hops','spd','bits','tz','colL','id','name','cg
 // dati della cella dall'archivio (operatore, tecnologia, LAC-CI, indirizzo), se la cella viene da lì
 function cellMeta(){const c=selCell;if(!c||!$('cellMode').classList.contains('a'))return null;const o={};if(c.cgi||c.op)o.op=opOf(c);const t=tecOf(c);if(t)o.tec=t;if(c.lac&&c.ci)o.lacci=c.lac+'-'+c.ci;if(c.ind)o.ind=c.ind;return Object.keys(o).length?o:null}
 const autoSave=()=>LS.get('tas-autosave')!=='0';
-function saveResult(r){const o={};for(const k of RKEYS)o[k]=r[k];r.saved=true;idb.put('risultati',o).catch(()=>{})}
-async function pruneHist(){const d=+(LS.get('tas-keep')||0);if(!d)return;const lim=Date.now()-d*864e5;for(const r of results.filter(r=>r.saved&&r.date<lim)){await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}}renderList()}
+const HEAVY=['vis','bits','tz'];
+function saveResult(r){const o={},h={id:r.id};for(const k of RKEYS)(HEAVY.includes(k)?h:o)[k]=r[k];r.saved=true;idb.put('risdata',h).then(()=>idb.put('risultati',o)).catch(()=>{})}
+// griglie di un calcolo d'archivio: lette solo quando serve (Riporta)
+async function ensureData(r){if(r.vis)return true;const h=await idb.get('risdata',r.id).catch(()=>null);if(!h||!h.vis)return false;for(const k of HEAVY)if(h[k])r[k]=h[k];return true}
+const delRes=id=>Promise.all([idb.del('risultati',id),idb.del('risdata',id)]);
+async function pruneHist(){const d=+(LS.get('tas-keep')||0);if(!d)return;const lim=Date.now()-d*864e5;for(const r of results.filter(r=>r.saved&&r.date<lim)){await delRes(r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}}renderList()}
 async function loadResults(){const a=await idb.all('risultati').catch(()=>[]);a.sort((x,y)=>new Date(x.date)-new Date(y.date));
  for(const o of a){if(results.some(r=>r.id===o.id))continue;const r={...o,date:new Date(o.date),on:false,sel:false,cur:false,saved:true};attachAt(r);results.unshift(r)}renderList();pruneHist()}
 function drawResult(r){if(r.kind==='ov')return drawOverlap(r);if(r.kind==='pc')return pcShow(r);
@@ -1667,11 +1676,11 @@ const onResClick=async e=>{const b=e.target;
 $('list').addEventListener('click',onResClick);
 function regIdxAt(la,lo){if(!REGPOLY)return -1;for(let i=0;i<REG.length;i++){const r=REG[i];if(la<r[1]-.2||la>r[3]+.2||lo<r[2]-.2||lo>r[4]+.2)continue;const rg=ringsOf(r);if(rg&&inRings(rg,la,lo))return i}return -1}
 $('hist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.h!==undefined){const r=results[+b.dataset.h];const ri=regIdxAt(r.lat,r.lon);if(ri>=0&&String(ri)!==$('reg').value){$('reg').value=String(ri);selReg(false)}
+ if(b.dataset.h!==undefined){const r=results[+b.dataset.h];if(!await ensureData(r)){b.textContent='Dati mancanti';return}const ri=regIdxAt(r.lat,r.lon);if(ri>=0&&String(ri)!==$('reg').value){$('reg').value=String(ri);selReg(false)}
   for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}}r.cur=true;r.sel=true;$('histDlg').close();go(hasReg()?4:1);if(!r.grp||r.kind==='pc')drawResult(r);else{r.on=true;r.grp.addTo(map);grpFit(r)}renderList();setBig(false);showMap(true);return}
- if(b.dataset.x!==undefined){if(!confirm2(b,'Elimina?'))return;const r=results[+b.dataset.x];await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}renderList()}});
+ if(b.dataset.x!==undefined){if(!confirm2(b,'Elimina?'))return;const r=results[+b.dataset.x];await delRes(r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}renderList()}});
 $('histQ').addEventListener('input',()=>renderList());
-$('histClr').onclick=async e=>{if(!confirm2(e.target,'Conferma: svuota archivio'))return;for(const r of results.filter(r=>r.saved)){await idb.del('risultati',r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}}renderList()};
+$('histClr').onclick=async e=>{if(!confirm2(e.target,'Conferma: svuota archivio'))return;for(const r of results.filter(r=>r.saved)){await delRes(r.id).catch(()=>{});r.saved=false;if(!r.cur){r.grp&&r.grp.remove();results.splice(results.indexOf(r),1)}}renderList()};
 $('curClr').onclick=e=>{if(results.some(r=>r.cur&&!r.saved)&&!confirm2(e.target,'Ci sono calcoli non salvati: conferma'))return;for(const r of results.filter(r=>r.cur)){r.grp&&r.grp.remove();r.grp=null;r.on=false;r.cur=false;r.sel=false;if(!r.saved)results.splice(results.indexOf(r),1)}renderList()};
 const openHist=()=>{showMap(true);renderList();$('histQ').value='';renderList();$('histDlg').showModal()};
 $('btnHist').onclick=openHist;$('btnHist2').onclick=openHist;$('histOk').onclick=()=>$('histDlg').close();
@@ -1938,7 +1947,7 @@ function go(n){n=Math.max(1,Math.min(6,n));if(n>1&&n!==5&&!hasReg()){n=1;$('demS
  document.querySelectorAll('#steps button').forEach(b=>b.classList.toggle('on',+b.dataset.go===scr));
  $('prev').style.visibility=scr>1&&scr!==5?'visible':'hidden';if(scr===6)pasRender();
  $('next').textContent=scr===2?'Avanti: calcolo ›':scr===3?'Calcola intervisibilità ›':scr===6?'Avanti: esporta ›':scr===4?'Vedi mappa':scr===5?'Torna al calcolo':'Avanti: cella ›';
- if(scr===2){if(!cellEditing&&parsePos($('pos').value)&&!cellChosen&&selCell)cellChosen=true;try{cellView()}catch{}}if(scr===3)sumCell();if(scr===5)storInfo();if(scr===4){if(!window.fflate)loadLib(LIB.fflate).catch(()=>{});if(!window.jspdf)loadLib(LIB.jspdf).catch(()=>{})}{const w=scr===5;if($('app').classList.contains('wide')!==w){$('app').classList.toggle('wide',w);setTimeout(()=>map.invalidateSize(),60)}}demTemp=false;cellTemp=false;try{drawDemLayer();drawCellLayer()}catch{}$('panel').scrollTop=0;{const o=document.querySelector('#panel>.scr.on');if(o)o.scrollTop=0}store.set('scr',scr)}
+ if((scr===2||scr===5)&&!cellsP)cellsReady();if(scr===2){if(!cellEditing&&parsePos($('pos').value)&&!cellChosen&&selCell)cellChosen=true;try{cellView()}catch{}}if(scr===3)sumCell();if(scr===5){storInfo();renderCellsLazy()}if(scr===4){if(!window.fflate)loadLib(LIB.fflate).catch(()=>{});if(!window.jspdf)loadLib(LIB.jspdf).catch(()=>{})}{const w=scr===5;if($('app').classList.contains('wide')!==w){$('app').classList.toggle('wide',w);setTimeout(()=>map.invalidateSize(),60)}}demTemp=false;cellTemp=false;try{drawDemLayer();drawCellLayer()}catch{}$('panel').scrollTop=0;{const o=document.querySelector('#panel>.scr.on');if(o)o.scrollTop=0}store.set('scr',scr)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)});
 $('prev').onclick=()=>go(scr===6?3:scr===4?6:scr-1);
 $('next').onclick=()=>{if(scr===1){if(!hasReg()){$('demSt').textContent='Prima scegli la regione.';$('reg').focus();return}go(2)}else if(scr===2){if(!parsePos($('pos').value)){if($('cellMode').classList.contains('a'))$('selCard').innerHTML='<div class="card"><b>Seleziona prima una cella</b> dall\'archivio oppure usa Coordinate o Sulla mappa.</div>';else $('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}if(cellEditing){cellEditing=false;setMode(prevMode);updPos(false)}cellChosen=true;cellView();go(3)}else if(scr===3){if(!tagOk()){$('azErr').scrollIntoView({block:'center'});return}$('btnRun').click()}else if(scr===6)go(4);else if(scr===4)showMap(true);else go(2)};
@@ -2175,7 +2184,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.7.0';
+const APP_VER='2.7.1';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
@@ -2219,6 +2228,7 @@ if('serviceWorker'in navigator&&location.protocol==='https:'){
     shown=true;$('updTxt').innerHTML=`Aggiornamento <b>${APP_VER}</b> → <b>${m[1]}</b>`;$('updBtn').textContent='Aggiorna';delete $('updBtn').dataset.ok;$('updBar').hidden=false}}catch{}finally{checking=false}};
  const showUpd=()=>{if(!had)return;checkNew()};
  navigator.serviceWorker.addEventListener('controllerchange',showUpd);
+ setTimeout(()=>{if(had)checkNew()},5000);
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
   const chk=()=>{reg.update().catch(()=>{});checkNew()};setInterval(chk,30*60*1000);
   addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
@@ -2231,7 +2241,8 @@ $('updBtn').onclick=e=>{if(e.currentTarget.dataset.ok){$('updBar').hidden=true;r
 $('reg').value='';selReg(false);
 const KEEP=['kref','cellsz','datum'];KEEP.forEach(k=>{const v=store.get('f_'+k);if(v!==null)$(k).value=v;$(k).addEventListener('change',()=>store.set('f_'+k,$(k).value))});
 setMode(store.get('cellmode')||'a');setAngMode(angMode,false);if(!$('bw').value)applySuggest(null);krefUpd();setDataMode(dataMode);go(1);if(mq.matches){$('app').classList.add('full');map.invalidateSize();map.fitBounds(ITA,fpad(4))}
-refreshDemList();loadCells();loadResults();
+// archivio celle letto quando il telefono è libero (o subito se si apre Cella o Dati): è la parte più lenta con molte celle
+requestAnimationFrame(()=>setTimeout(()=>{refreshDemList();setTimeout(loadResults,300);(window.requestIdleCallback||(f=>setTimeout(f,1500)))(()=>cellsReady(),{timeout:2500})},50));
 }
 </script>
 </body>
