@@ -78,7 +78,7 @@ header h1 .t1{font-size:clamp(11px,3vw,13.5px);font-weight:600;letter-spacing:0;
 header h1 .t2{font-size:13px;font-weight:500;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header h1 small{font-weight:400;font-size:13px;opacity:.9}header h1 small:not(:empty)::before{content:' · '}
 select.need{border:2px solid var(--red);background:#fff5f5;font-weight:600}
-#steps button:disabled{opacity:.35}
+#steps button:disabled,#steps button.lock{opacity:.35}
 #demSec,#cellSec{scroll-margin-top:96px}
 #updBar{position:fixed;z-index:8000;left:12px;right:12px;margin:0 auto;max-width:520px;bottom:calc(68px + env(safe-area-inset-bottom));background:#1b1b1b;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;font:600 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 20px #0007}
 #updBar span{flex:1;min-width:0}#updBar b{color:#ffe600}
@@ -881,7 +881,7 @@ async function regStatus(){
 function selReg(fly){
  if(regRect){regRect.remove();regMask.remove();if(regRect._inner)regRect._inner.remove();regRect=regMask=null}
  const ok=hasReg();$('reg').classList.toggle('need',!ok);['btnDemDl','btnDemDel'].forEach(k=>$(k).disabled=!ok);
- document.querySelectorAll('#steps button').forEach(b=>{if(+b.dataset.go>1&&+b.dataset.go!==5)b.disabled=!ok});
+ stepGate();
  $('regName').textContent=ok?REG[$('reg').value][0]:'';
  drawAll();
  if(!ok){map.fitBounds(ITA,fpad(4));regStatus();if(typeof go==='function')go(1);return}
@@ -1317,7 +1317,7 @@ function cellView(){const ch=cellChosen&&!cellEditing,ed=cellEditing,p=parsePos(
  $('editBar').hidden=!ed;$('btnSaveCell').style.display=ch||ed||!p?'none':'';$('btnClrCell').style.display=ch||ed?'none':'';$('btnOkCell').hidden=ch||ed||!p;
  $('btnPick').textContent=ed?'📍 Sposta sulla mappa':'📍 Tocca la mappa nel punto dell\'antenna';
  if(ed){$('crdIn').hidden=false;$('roBox').hidden=true;$('btnPick').hidden=false;$('pickNote').hidden=false;$('posLab').textContent='Posizione antenna'}
- if(ch)renderSel()}
+ if(ch)renderSel();stepGate()}
 function renderSel(){const p=parsePos($('pos').value);if(!p)return;const c=selCell,[lat,lon]=p,z=Math.min(34,Math.max(32,Math.floor((lon+180)/6)+1)),[e,n]=proj4('EPSG:4326','EPSG:326'+z,[lon,lat]);let mg='';try{mg=llToMgrs(lat,lon)}catch{}
  const nm=$('name').value.trim()||(c&&(c.nome||c.cgi))||'Cella senza nome',cg=$('cgi').value||(c?c.cgi||((c.lac||'')+(c.ci?'-'+c.ci:'')):''),h=$('hA').value;
  const tags=c?[c.cgi||c.op?opOf(c):'',tecOf(c)].filter(t=>t&&t!=='—'&&t!=='Altro'):[];
@@ -1778,7 +1778,7 @@ function pasRender(){
  $('ovList').innerHTML=cs.map(r=>`<label class="chk"><input type="checkbox" class="ovs" data-s="${results.indexOf(r)}" ${r.sel?'checked':''}> <span><b>${esc(r.name)}</b> <span class="k">· ${r.area.toFixed(2)} km²</span></span></label>`).join('');
  $('btnOv').disabled=cs.length<2;$('pcRun').disabled=cs.length<2;$('pcAdd').disabled=!cs.length;pcRows()}
 $('ovList').onchange=e=>{const c=e.target.closest('.ovs');if(!c)return;results[+c.dataset.s].sel=c.checked;renderList()};
-{const f=renderList;renderList=function(){f();pcSync();if(scr===6)pasRender()}}
+{const f=renderList;renderList=function(){f();pcSync();if(scr===6)pasRender();stepGate()}}
 
 // ---- elenco degli agganci
 let route=[];try{route=JSON.parse(store.get('route')||'[]')}catch{route=[]}
@@ -1981,12 +1981,18 @@ $('btnGeo').onclick=()=>{
 
 // =================== schermate ===================
 let scr=1;
+// passi in ordine: ognuno si sblocca quando quello prima è completato (Regione e Dati sempre)
+function stepLock(n){if(n===1||n===5)return'';if(!hasReg())return'Prima scegli la regione';if(n===2)return'';
+ if(n===3)return cellChosen&&parsePos($('pos').value)?'':'Prima seleziona una cella';
+ const cur=results.filter(r=>r.cur);if(n===6)return cur.some(r=>r.kind!=='ov'&&r.kind!=='pc')?'':'Prima calcola una cella';
+ if(n===4)return cur.length?'':'Prima fai un calcolo';return''}
+function stepGate(){try{document.querySelectorAll('#steps button').forEach(b=>{const w=stepLock(+b.dataset.go);b.disabled=false;b.classList.toggle('lock',!!w);b.setAttribute('aria-disabled',w?'true':'false');b.title=w})}catch{}}
 function go(n){try{if(picking&&n!==2)stopPick()}catch{}n=Math.max(1,Math.min(6,n));if(n>1&&n!==5&&!hasReg()){n=1;$('demSt').textContent='Prima scegli la regione.';$('reg').focus()}scr=n;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',+e.dataset.s===scr));
- document.querySelectorAll('#steps button').forEach(b=>b.classList.toggle('on',+b.dataset.go===scr));
+ document.querySelectorAll('#steps button').forEach(b=>b.classList.toggle('on',+b.dataset.go===scr));stepGate();
  $('prev').style.visibility=scr>1&&scr!==5?'visible':'hidden';if(scr===6)pasRender();
  $('next').textContent=scr===2?'Avanti: calcolo ›':scr===3?'Calcola intervisibilità ›':scr===6?'Avanti: esporta ›':scr===4?'Vedi mappa':scr===5?'Torna al calcolo':'Avanti: cella ›';
  if((scr===2||scr===5)&&!cellsP)cellsReady();if(scr===2){if(!cellEditing&&parsePos($('pos').value)&&!cellChosen&&selCell)cellChosen=true;try{cellView()}catch{}}if(scr===3)sumCell();if(scr===5){storInfo();renderCellsLazy()}if(scr===4){if(!window.fflate)loadLib(LIB.fflate).catch(()=>{});if(!window.jspdf)loadLib(LIB.jspdf).catch(()=>{})}{const w=scr===5;if($('app').classList.contains('wide')!==w){$('app').classList.toggle('wide',w);setTimeout(()=>map.invalidateSize(),60)}}demTemp=false;cellTemp=false;try{drawDemLayer();drawCellLayer()}catch{}$('panel').scrollTop=0;{const o=document.querySelector('#panel>.scr.on');if(o)o.scrollTop=0}store.set('scr',scr)}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.closest('#steps')){const w=stepLock(+b.dataset.go);if(w){diag(w,2200);return}}go(+b.dataset.go)});
 $('prev').onclick=()=>go(scr===6?3:scr===4?6:scr-1);
 $('next').onclick=()=>{if(scr===1){if(!hasReg()){$('demSt').textContent='Prima scegli la regione.';$('reg').focus();return}go(2)}else if(scr===2){if(!parsePos($('pos').value)){if($('cellMode').classList.contains('a'))$('selCard').innerHTML='<div class="card"><b>Seleziona prima una cella</b> dall\'archivio oppure usa Coordinate o Sulla mappa.</div>';else $('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}if(cellEditing){cellEditing=false;setMode(prevMode);updPos(false)}if(!cellChosen&&!selCell){sugManual();if(!$('name').value.trim())$('name').value=cellAutoName()}cellChosen=true;cellView();go(3)}else if(scr===3){if(!tagOk()){$('azErr').scrollIntoView({block:'center'});return}$('btnRun').click()}else if(scr===6)go(4);else if(scr===4)showMap(true);else go(2)};
 // ---- valori suggeriti (si spengono appena li modifichi)
@@ -2227,7 +2233,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.9.0';
+const APP_VER='2.9.1';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
