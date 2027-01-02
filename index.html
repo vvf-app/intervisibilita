@@ -1562,7 +1562,7 @@ async function fillGrid(G,st){
   if(m.chunks){const S=m.chunks.size,pp=[];for(let a=0;a<=4;a++)for(let b=0;b<=4;b++)pp.push(tf(E0+(E1-E0)*a/4,N1+(N0-N1)*b/4));
    const cx0=Math.max(0,Math.floor(((Math.min(...pp.map(p=>p[0]))-m.x0)/m.dx-2)/S)),cx1=Math.min(m.chunks.nx-1,Math.floor(((Math.max(...pp.map(p=>p[0]))-m.x0)/m.dx+2)/S)),cy0=Math.max(0,Math.floor(((m.y0-Math.max(...pp.map(p=>p[1])))/m.dy-2)/S)),cy1=Math.min(m.chunks.ny-1,Math.floor(((m.y0-Math.min(...pp.map(p=>p[1])))/m.dy+2)/S));
    if(cx1<cx0||cy1<cy0)continue;const ch=new Map();
-   for(let cy=cy0;cy<=cy1;cy++)for(let cx=cx0;cx<=cx1;cx++){const k=m.id+'#'+cy+'_'+cx;let o=demMem.get(k);if(!o){o=await idb.get('demdata',k);if(o){if(demMem.size>48)demMem.clear();demMem.set(k,o)}}if(o)ch.set(cy*1e5+cx,o)}
+   for(let cy=cy0;cy<=cy1;cy++)for(let cx=cx0;cx<=cx1;cx++){const k=m.id+'#'+cy+'_'+cx;let o=demMem.get(k);if(!o){o=await idb.get('demdata',k);if(o){if(demMem.size>(LOWMEM?9:48))demMem.clear();demMem.set(k,o)}}if(o)ch.set(cy*1e5+cx,o)}
    val=(a,b)=>{const cy=(b/S)|0,cx=(a/S)|0,o=ch.get(cy*1e5+cx);return o?o.data[(b-cy*S)*o.w+(a-cx*S)]:0};
   }else{let data=demMem.get(m.id);if(!data){const o=await idb.get('demdata',m.id);data=o&&o.data;if(!data)continue;demMem.clear();demMem.set(m.id,data)}val=(a,b)=>data[b*m.w+a]}
   let n=0;
@@ -1612,7 +1612,7 @@ const WORKER=`self.onmessage=e=>{
 const workerURL=URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'}));
 // il calcolo si divide su più processori del telefono (righe alternate), poi si ricompone
 const LOWMEM=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))||(navigator.deviceMemory||8)<=4;
-const NW=Math.max(1,Math.min(LOWMEM?2:4,(navigator.hardwareConcurrency||2)-1));
+const NW=LOWMEM?1:Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
 const runWorker=(msg,onp)=>new Promise((res,rej)=>{const n=msg.bw>0?NW:1,ws=[],pr=new Array(n).fill(0),parts=[];let left=n,dead=false;
  const kill=()=>{dead=true;ws.forEach(w=>w.terminate())};
  for(let w=0;w<n;w++){const wk=new Worker(workerURL);ws.push(wk);
@@ -1663,6 +1663,7 @@ $('btnRun').onclick=async()=>{
   editEnd();renderList();
   if(miss>0.001)diag(`Attenzione: manca il DEM per il ${(miss*100).toFixed(1)}% dell'area (tratteggio grigio). Lì e dietro quelle zone il risultato non è affidabile: collegati alla rete o scarica la regione confinante.`,12000);
   st(`${miss>0.001?'⚠ DEM mancante '+(miss*100).toFixed(1)+'% · ':''}Fatto: ${r.area.toFixed(2)} km² in vista${side?' + '+r.areaL.toFixed(2)+' km² nei lobi laterali (sinistro '+r.areaLs[0].toFixed(2)+' · destro '+r.areaLs[1].toFixed(2)+')':''} · celle ${cell} m${G.grid==='dem'?' nel sistema del DEM ('+(CRS_LABEL[epsg]||epsg)+')':''} · quota antenna ${r.z0.toFixed(0)} m s.l.m. · DEM: ${src.join(', ')}${decMode.c?' · ⚠ lettura DEM tramite canvas ('+decMode.c+' tasselli): su iPhone può essere alterata':decMode.d?' · lettura DEM diretta':''}`,1);
+  if(LOWMEM)demMem.clear();// iPhone/iPad: la cache del terreno non resta in memoria tra un calcolo e l'altro
   newCellReset();go(6);if(mq.matches){showMap(false);setBig(false)}fitVis(sectorPts(r,r.side||0));sessSave();
  }catch(e){st('Errore: '+e.message)}
  finally{running=false;$('btnRun').disabled=false;$('next').disabled=false}
@@ -1707,7 +1708,7 @@ function drawResult(r){if(r.kind==='ov')return drawOverlap(r);if(r.kind==='pc')r
  g.putImageData(im,0,0);
  const nw=toLL(x0,y0,z),se=toLL(x0+w,y0+h,z);
  const grp=L.layerGroup();
- L.imageOverlay(cv.toDataURL(),[[se[0],nw[1]],[nw[0],se[1]]],{interactive:false}).addTo(grp);
+ {const url=cv.toDataURL();cv.width=cv.height=0;L.imageOverlay(url,[[se[0],nw[1]],[nw[0],se[1]]],{interactive:false}).addTo(grp)}
  const pts=[];if(r.bw>=360){for(let b=0;b<=360;b+=3)pts.push(dest(r.lat,r.lon,b,r.R))}else{pts.push([r.lat,r.lon]);const s=r.az-r.bw/2;for(let b=s;b<=s+r.bw+0.01;b+=Math.max(1,r.bw/60))pts.push(dest(r.lat,r.lon,b,r.R));pts.push([r.lat,r.lon])}
  L.polyline(pts,{color:r.col,weight:2,dashArray:'6 4'}).addTo(grp);
  if(r.bw<360)L.polyline([[r.lat,r.lon],dest(r.lat,r.lon,r.az,r.R)],{color:r.col,weight:1.5}).addTo(grp);
@@ -1797,7 +1798,7 @@ function drawOverlap(r){
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const[e,n]=f(x0+i+.5,y0+j+.5),a=Math.floor((e-E0)/cell),b=Math.floor((N0-n)/cell);if(a<0||b<0||a>=Wd||b>=Hd)continue;const v=r.vis[b*Wd+a],q=(j*w+i)*4;
   if(v===2){im.data[q]=cA[0];im.data[q+1]=cA[1];im.data[q+2]=cA[2];im.data[q+3]=170}else if(v===4){im.data[q]=cP[0];im.data[q+1]=cP[1];im.data[q+2]=cP[2];im.data[q+3]=120}}
  g.putImageData(im,0,0);const nw=toLL(x0,y0,z),se=toLL(x0+w,y0+h,z),grp=L.layerGroup();
- L.imageOverlay(cv.toDataURL(),[[se[0],nw[1]],[nw[0],se[1]]],{interactive:false}).addTo(grp);
+ {const url=cv.toDataURL();cv.width=cv.height=0;L.imageOverlay(url,[[se[0],nw[1]],[nw[0],se[1]]],{interactive:false}).addTo(grp)}
  const all=[];for(const c of r.cells){const ps=sectorPts(c);all.push(...ps);L.polyline(ps,{color:'#ffffff',weight:3}).addTo(grp);L.polyline(ps,{color:'#ff7a00',weight:1.5,dashArray:'6 4'}).addTo(grp);L.circleMarker([c.lat,c.lon],{radius:6,color:'#000',weight:2,fillColor:'#ffe600',fillOpacity:1}).bindTooltip(c.name).addTo(grp)}
  r.grp=grp;r.on=true;grp.addTo(map);setTimeout(()=>map.fitBounds(L.latLngBounds(all),fpad(20)),80);
 }
@@ -1871,7 +1872,8 @@ $('pcRun').onclick=async()=>{
 window.__pcd=()=>pcData;
 // il percorso mostrato ora sulla mappa (l'ultimo calcolato o riportato)
 function pcShow(r){if(r.grp)r.grp.remove();r.grp=null;r.cv=null;r.on=true;pcData=r;pcDraw(r,r.ag.length-1,true);$('pcRes').hidden=false;$('pcT').max=r.ag.length-1;$('pcT').value=r.ag.length-1;pcList(r)}
-function pcSync(){if(pcData&&(!pcData.on||!pcData.cur)){pcData=null}$('pcRes').hidden=!pcData}
+function pcFree(r){if(r&&r.cv){r.cv.width=r.cv.height=0;r.cv=null;r.g=null;r.idx=null}}
+function pcSync(){for(const r of results)if(r.kind==='pc'&&(!r.on||!r.cur))pcFree(r);if(pcData&&(!pcData.on||!pcData.cur)){pcData=null}$('pcRes').hidden=!pcData}
 $('pcOff').onclick=()=>{if(pcData){pcData.grp&&pcData.grp.remove();pcData.on=false}pcData=null;$('pcRes').hidden=true;$('pcSt').textContent='';renderList()};
 $('pcT').oninput=()=>{if(pcData&&!pcData.raf)pcData.raf=requestAnimationFrame(()=>{if(!pcData)return;pcData.raf=0;pcDraw(pcData,+$('pcT').value)})};
 
@@ -2167,7 +2169,7 @@ async function mapCanvas(r,CW,CH){
  if(r.side&&r.bw<360){line(sectorPts(r,r.side),'#ffffff',4);line(sectorPts(r,r.side),'#e01b1b',2,[6,8])}
  if(r.bw<360)line([[r.lat,r.lon],dest(r.lat,r.lon,r.az,r.R)],'#00b050',2);ant(r.lat,r.lon)}
  // riquadro finale
- const cv=document.createElement('canvas');cv.width=CW;cv.height=CH;const h=cv.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(big,0,0,CW,CH);
+ const cv=document.createElement('canvas');cv.width=CW;cv.height=CH;const h=cv.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(big,0,0,CW,CH);big.width=big.height=0;
  // griglia chilometrica UTM con coordinate ai bordi
  {const ep=r.G.epsg,toC=(e,n)=>{const ll=fromUTM(e,n,ep),[x,y]=toPx(ll[0],ll[1],z);return[(x-x0)/k,(y-y0)/k]};
   const cs=[[0,0],[CW,0],[0,CH],[CW,CH]].map(([i,j])=>{const ll=toLL(x0+i*k,y0+j*k,z);return toUTM(ll[0],ll[1],ep)});
@@ -2198,7 +2200,7 @@ $('btnPdf').onclick=async()=>{
   doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.text('Vigili del Fuoco · Topografia Applicata al Soccorso',28,17);
   doc.setFontSize(9);doc.text(r.date.toLocaleString('it-IT'),202,17,{align:'right'});
   const{cv,failed}=await mapCanvas(r,1800,1500);if(failed)warn++;
-  doc.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',10,26,190,158.3);doc.setDrawColor(60);doc.setLineWidth(.3);doc.rect(10,26,190,158.3);
+  doc.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',10,26,190,158.3);cv.width=cv.height=0;doc.setDrawColor(60);doc.setLineWidth(.3);doc.rect(10,26,190,158.3);
   let y=190;doc.setTextColor(0);doc.setFontSize(9);
   const leg=r.kind==='pc'?[[163,18,27,'Zona di passaggio tra due celle'],[74,120,200,'Zona di una cella del percorso']]:r.kind==='ov'?[[255,122,0,'In vista da tutte le celle'],[255,210,63,'In vista da almeno 2 celle']].slice(0,r.cells.length>2?2:1):[[0,176,80,'In vista – lobo principale'],[224,27,27,'In vista – lobi laterali'],[150,150,150,'DEM mancante']].filter((x,i)=>i===0||(i===1&&r.side)||(i===2&&r.miss>0.001));
   let lx=10;for(const[a,b,c,t]of leg){doc.setFillColor(a,b,c);doc.rect(lx,y-3,5,4,'F');doc.text(t,lx+7,y);lx+=62}
@@ -2269,7 +2271,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.9.6';
+const APP_VER='2.9.7';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
