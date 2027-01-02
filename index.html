@@ -407,7 +407,7 @@ i.ich.op{transform:rotate(90deg)}
 <section>
 <h2>Cella agganciata</h2>
 <div id="selBox" hidden></div>
-<div class="sw sw3" id="cellMode"><button data-m="a">Da archivio</button><button data-m="m">Coordinate</button><button data-m="p">Sulla mappa</button></div>
+<div class="sw" id="cellMode" style="grid-template-columns:1fr 1fr"><button data-m="a">Da archivio</button><button data-m="m">Manuale</button></div>
 <div id="modeA">
 <div class="note" id="cellSt2"></div>
 <div id="qBox"><label for="q">Cerca per CGI, LAC-CI, nome o indirizzo</label>
@@ -418,12 +418,13 @@ i.ich.op{transform:rotate(90deg)}
 <button class="btn sec" id="btnGoImport">Importa archivio celle</button></div>
 </div>
 <div id="modeM">
-<label for="name">Nome cella</label><input id="name" placeholder="Cella 1">
+<label for="name">Nome cella</label><input id="name" placeholder="se lo lasci vuoto: Cella + data e ora">
 <input type="hidden" id="cgi">
-<label id="posLab">Coordinate antenna</label>
+<label id="posLab">Posizione antenna</label>
 <div id="roBox" class="ro" hidden></div>
-<button class="btn sec" id="btnPick" hidden>Sposta sulla mappa</button>
-<div class="note" id="pickNote" hidden>Puoi anche trascinare l'antenna direttamente sulla mappa.</div>
+<button class="btn" id="btnPick" style="background:var(--card);color:var(--red);border:2px solid var(--red)">📍 Tocca la mappa nel punto dell'antenna</button>
+<div class="note" id="pickNote">Puoi anche trascinare l'antenna sulla mappa per correggerla.</div>
+<div class="note" style="text-align:center;margin:10px 0 2px;font-weight:700">oppure scrivi le coordinate</div>
 <div id="crdIn">
 <div class="sw sw4" id="crdSw"><button type="button" data-c="dd">Gradi dec.</button><button type="button" data-c="dms">G° M′ S″</button><button type="button" data-c="utm">UTM</button><button type="button" data-c="mgrs">MGRS</button></div>
 <div class="crd" data-c="dd"><div class="row"><div><label for="ddLat">Latitudine N</label><input id="ddLat" inputmode="decimal" placeholder="43.112340"></div><div><label for="ddLon">Longitudine E</label><input id="ddLon" inputmode="decimal" placeholder="12.387650"></div></div></div>
@@ -1303,8 +1304,9 @@ function findCells(q){q=String(q).trim().toLowerCase();if(!q)return[];const d=/[
 function showHits(list){$('hits').innerHTML=list.map((c,i)=>`<div class="hit"><span>${c.nvar>1?'<span class="vtag">variante '+((String(c.id).split('#')[1])||1)+' di '+c.nvar+'</span> ':''}<b>${esc(c.nome||c.cgi||'Cella')}</b> ${esc(c.op||'')} ${esc(c.tec||'')}<br>${esc(c.cgi||(c.lac+'-'+c.ci))} · az ${isFinite(c.az)?c.az:'?'}° · ${esc(c.ind||'')}</span><button data-h="${i}">Usa</button></div>`).join('')||(CELLS.length?'<div class="note">Nessuna cella trovata.</div>':'');$('hits')._l=list}
 $('q').oninput=()=>showHits(findCells($('q').value));
 $('hits').onclick=e=>{const i=e.target.dataset.h;if(i!==undefined)useCell($('hits')._l[i])};
-function setMode(m){const sw=$('cellMode');sw.classList.remove('a','m','p');sw.classList.add(m==='a'?'a':'m');if(m==='p')sw.classList.add('p');sw.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
- const pm=m==='p';$('crdIn').hidden=pm;$('roBox').hidden=!pm;$('btnPick').hidden=!pm;$('pickNote').hidden=!pm;$('posLab').textContent=pm?'Posizione antenna (dalla mappa)':'Coordinate antenna';const hp=!!parsePos($('pos').value);$('posUtm').hidden=pm&&hp;if(pm&&!hp)$('roBox').innerHTML='<div class="kv"><span>Nessun punto: tocca «Sposta sulla mappa»</span></div>';if(!pm&&picking)stopPick();store.set('cellmode',m);if(m==='a')renderCard();else tagVis();if(parsePos($('pos').value))updPos(false);if(typeof updCellVis==='function')try{updCellVis()}catch{}}
+function setMode(m){if(m==='p')m='m';// "Sulla mappa" ora è dentro "Manuale"
+ const sw=$('cellMode');sw.classList.remove('a','m','p');sw.classList.add(m==='a'?'a':'m');if(m==='p')sw.classList.add('p');sw.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+ const pm=false;$('crdIn').hidden=false;$('roBox').hidden=true;$('btnPick').hidden=false;$('pickNote').hidden=false;$('posLab').textContent='Posizione antenna';const hp=!!parsePos($('pos').value);$('posUtm').hidden=pm&&hp;if(pm&&!hp)$('roBox').innerHTML='<div class="kv"><span>Nessun punto: tocca «Sposta sulla mappa»</span></div>';if(!pm&&picking)stopPick();store.set('cellmode',m);if(m==='a')renderCard();else tagVis();if(parsePos($('pos').value))updPos(false);if(typeof updCellVis==='function')try{updCellVis()}catch{}}
 $('cellMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;setMode(b.dataset.m);if(b.dataset.m==='p'&&!parsePos($('pos').value))startPick()};
 let backToCell=false;
 $('btnGoImport').onclick=()=>{backToCell=true;setDataMode('c');go(5)};
@@ -1312,8 +1314,9 @@ let selCell=null,cellChosen=false,cellEditing=false,prevMode='a';
 // passo Cella: "scegli una cella" oppure "cella selezionata" (con Modifica / Cambia cella)
 function cellView(){const ch=cellChosen&&!cellEditing,ed=cellEditing,p=parsePos($('pos').value);
  $('selBox').hidden=!ch;$('cellMode').hidden=ch||ed;$('modeA').style.display=ch||ed?'none':'';$('modeM').style.display=ch?'none':'';
- $('editBar').hidden=!ed;$('btnSaveCell').style.display=ch||ed?'none':'';$('btnClrCell').style.display=ch||ed?'none':'';$('btnOkCell').hidden=ch||ed||!p;
- if(ed){$('crdIn').hidden=false;$('roBox').hidden=true;$('btnPick').hidden=false;$('pickNote').hidden=false;$('posLab').textContent='Coordinate antenna'}
+ $('editBar').hidden=!ed;$('btnSaveCell').style.display=ch||ed||!p?'none':'';$('btnClrCell').style.display=ch||ed?'none':'';$('btnOkCell').hidden=ch||ed||!p;
+ $('btnPick').textContent=ed?'📍 Sposta sulla mappa':'📍 Tocca la mappa nel punto dell\'antenna';
+ if(ed){$('crdIn').hidden=false;$('roBox').hidden=true;$('btnPick').hidden=false;$('pickNote').hidden=false;$('posLab').textContent='Posizione antenna'}
  if(ch)renderSel()}
 function renderSel(){const p=parsePos($('pos').value);if(!p)return;const c=selCell,[lat,lon]=p,z=Math.min(34,Math.max(32,Math.floor((lon+180)/6)+1)),[e,n]=proj4('EPSG:4326','EPSG:326'+z,[lon,lat]);let mg='';try{mg=llToMgrs(lat,lon)}catch{}
  const nm=$('name').value.trim()||(c&&(c.nome||c.cgi))||'Cella senza nome',cg=$('cgi').value||(c?c.cgi||((c.lac||'')+(c.ci?'-'+c.ci:'')):''),h=$('hA').value;
@@ -2224,7 +2227,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.8.9';
+const APP_VER='2.9.0';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
