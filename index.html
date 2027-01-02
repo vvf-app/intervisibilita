@@ -247,7 +247,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--red)}
 select.need{background:var(--tint)}
 .btn{border-radius:12px}
 .btn.sec{background:var(--sec);color:var(--ink);border:1.5px solid var(--secb)}
-.btn.sec.del{color:#c62828;margin-top:8px}html[data-th=b] .btn.sec.del{color:#ff6b6b}.btn.del i{vertical-align:-2px}
+.btn.sec.del{color:#c62828;margin-top:8px}html[data-th=dark] .btn.sec.del{color:#ff6b6b}.btn.del i{vertical-align:-2px}
 .sw{background:var(--swbg);border-radius:12px}
 .sw button{color:var(--mut)}
 .sw button.on{background:var(--card);color:var(--red);box-shadow:0 1px 3px #0000002e}
@@ -261,9 +261,12 @@ select.need{background:var(--tint)}
 .card{background:var(--tint);color:var(--ink)}
 .card.info{border-color:var(--infob);background:var(--info)}
 .card.ovc{border-color:#ff7a00;background:#fff7ef}
-.edban{border-color:#1f6fd1!important;background:#eef4ff!important;margin-bottom:10px}html[data-th=b] .edban{background:#1c2740!important}
+.okc{border-color:#1f9d55!important;background:#eefaf2!important}html[data-th=dark] .okc{background:#15291d!important;border-color:#2f9e5b!important}
+.wrnc{border-color:#f0c48a!important;background:#fff5e8!important;color:#8a4b00!important}html[data-th=dark] .wrnc{background:#33270f!important;border-color:#8a6420!important;color:#f3cf8c!important}
+html[data-th=dark] .leaflet-popup-content-wrapper,html[data-th=dark] .leaflet-popup-tip{background:#23262b;color:#e8e8e8}html[data-th=dark] .leaflet-container a.leaflet-popup-close-button{color:#bbb}
+.edban{border-color:#1f6fd1!important;background:#eef4ff!important;margin-bottom:10px}html[data-th=dark] .edban{background:#1c2740!important}
 .selc .ok{display:flex;gap:6px;align-items:center;color:#167a3a;font-weight:700;font-size:13px;margin-bottom:4px}.selc .nm{font-size:18px;font-weight:800;line-height:1.2}
-.selc .tg{display:inline-block;background:#eef3ff;color:#2d57b8;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin:3px 4px 0 0}html[data-th=b] .selc .tg{background:#24314f;color:#9fbaff}
+.selc .tg{display:inline-block;background:#eef3ff;color:#2d57b8;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin:3px 4px 0 0}html[data-th=dark] .selc .tg{background:#24314f;color:#9fbaff}
 .selc .kvs{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0 4px;font-size:13.5px}.selc .kvs span{color:var(--mut)}
 .selc .b2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.selc .b2 .btn{margin:0}.selc .b2 .full{grid-column:1/-1}
 #pasTab{margin:10px 0}#pasNeed{border-color:var(--red)}#pasNeed .btn{margin-top:8px}
@@ -438,7 +441,7 @@ i.ich.op{transform:rotate(90deg)}
 <input type="hidden" id="pos">
 <div class="utm" id="posUtm"></div>
 <button class="btn" id="btnOkCell" hidden><i class="iok"></i> Conferma cella selezionata</button>
-<div id="editBar" hidden><div class="card" id="editWarn" style="border-color:#f0c48a;background:#fff5e8;color:#8a4b00;font-size:13px;margin:10px 0"></div><button class="btn" id="btnEditOk"><i class="iok"></i> Fatto</button></div>
+<div id="editBar" hidden><div class="card wrnc" id="editWarn" style="font-size:13px;margin:10px 0"></div><button class="btn" id="btnEditOk"><i class="iok"></i> Fatto</button></div>
 <button class="btn sec" id="btnSaveCell">Salva questa cella in archivio</button>
 <button class="btn sec del" id="btnClrCell" hidden><i class="ix"></i> Elimina questa cella</button>
 </div>
@@ -1324,7 +1327,7 @@ function cellView(){const ch=cellChosen&&!cellEditing,ed=cellEditing,p=parsePos(
 function renderSel(){const p=parsePos($('pos').value);if(!p)return;const c=selCell,[lat,lon]=p,z=Math.min(34,Math.max(32,Math.floor((lon+180)/6)+1)),[e,n]=proj4('EPSG:4326','EPSG:326'+z,[lon,lat]);let mg='';try{mg=llToMgrs(lat,lon)}catch{}
  const nm=$('name').value.trim()||(c&&(c.nome||c.cgi))||'Cella senza nome',cg=$('cgi').value||(c?c.cgi||((c.lac||'')+(c.ci?'-'+c.ci:'')):''),h=$('hA').value;
  const tags=c?[c.cgi||c.op?opOf(c):'',tecOf(c)].filter(t=>t&&t!=='—'&&t!=='Altro'):[];
- $('selBox').innerHTML=`<div class="card selc"><div class="ok"><i class="iok"></i> Cella selezionata</div><div class="nm">${esc(nm)}</div>
+ $('selBox').innerHTML=`<div class="card selc okc"><div class="ok"><i class="iok"></i> Cella selezionata</div><div class="nm">${esc(nm)}</div>
   ${c?`<div>${tags.map(t=>`<span class="tg">${esc(t)}</span>`).join('')}<span class="k">${cg?'CGI '+esc(cg):''}${h?' · h '+esc(h)+' m':''}</span></div>${c.ind?`<div class="k">${esc(c.ind)}</div>`:''}`:`<div class="k">Inserita a mano · non è in archivio${h?' · h '+esc(h)+' m':''}</div>`}
   <div class="kvs"><span>Gradi</span><b>${lat.toFixed(6)}, ${lon.toFixed(6)}</b><span>UTM ${z}N</span><b>E ${e.toFixed(0)} · N ${n.toFixed(0)}</b>${mg?`<span>MGRS</span><b>${mg}</b>`:''}</div>
   <div class="b2"><button class="btn sec" id="sbEdit">✎ Modifica</button>${c?'<button class="btn sec" id="sbChange">⇄ Cambia cella</button>':'<button class="btn sec del" id="sbChange" style="margin:0"><i class="ix"></i> Elimina cella</button>'}${c?'':'<button class="btn sec full" id="sbSave">Salva in archivio</button>'}</div></div>`;
@@ -1806,7 +1809,7 @@ let pasTabK='o';
 $('pasTab').onclick=e=>{const b=e.target.closest('button');if(!b)return;pasTabK=b.dataset.p;for(const x of $('pasTab').children)x.classList.toggle('on',x===b);$('pasO').hidden=pasTabK!=='o';$('pasP').hidden=pasTabK!=='p';pasRender()};
 function pasRender(){
  const cs=cellRes(),need=$('pasNeed');
- if(cs.length<2){need.hidden=false;need.style.borderColor=cs.length?'#1f9d55':'';need.style.background=cs.length?'#eefaf2':'';need.innerHTML=cs.length?`<b><i class="iok"></i> Calcolata: ${esc(cs[0].name)}</b> <span class="k">· ${cs[0].area.toFixed(2)} km² in vista</span><br><span class="k">Per sovrapposizione o percorso servono almeno 2 celle: calcola un'altra cella oppure riporta un calcolo dall'Archivio calcoli. Se ti basta questa cella, vai avanti su <b>Esporta</b>.</span>`:`<b>Servono almeno 2 celle calcolate.</b><br><span class="k">Non hai ancora calcolato nessuna cella. Calcola una cella oppure riporta un calcolo dall'Archivio calcoli.</span>`;need.innerHTML+=`${cs.length===1?`<button class="btn sec" style="margin-top:8px" data-ed="${results.indexOf(cs[0])}">✎ Modifica questo calcolo</button>`:''}<div class="btns"><button class="btn sec" id="pasNew">+ Altra cella</button><button class="btn sec" id="pasHist">Dall'archivio</button></div>`;
+ if(cs.length<2){need.hidden=false;need.classList.toggle('okc',cs.length===1);need.innerHTML=cs.length?`<b><i class="iok"></i> Calcolata: ${esc(cs[0].name)}</b> <span class="k">· ${cs[0].area.toFixed(2)} km² in vista</span><br><span class="k">Per sovrapposizione o percorso servono almeno 2 celle: calcola un'altra cella oppure riporta un calcolo dall'Archivio calcoli. Se ti basta questa cella, vai avanti su <b>Esporta</b>.</span>`:`<b>Servono almeno 2 celle calcolate.</b><br><span class="k">Non hai ancora calcolato nessuna cella. Calcola una cella oppure riporta un calcolo dall'Archivio calcoli.</span>`;need.innerHTML+=`${cs.length===1?`<button class="btn sec" style="margin-top:8px" data-ed="${results.indexOf(cs[0])}">✎ Modifica questo calcolo</button>`:''}<div class="btns"><button class="btn sec" id="pasNew">+ Altra cella</button><button class="btn sec" id="pasHist">Dall'archivio</button></div>`;
   $('pasNew').onclick=()=>$('btnNewCell').click();$('pasHist').onclick=()=>$('btnHist').click()}else need.hidden=true;
  $('ovList').innerHTML=cs.map(r=>`<label class="chk"><input type="checkbox" class="ovs" data-s="${results.indexOf(r)}" ${r.sel?'checked':''}> <span><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${r.col};margin-right:5px"></i><b>${esc(r.name)}</b> <span class="k">· ${r.area.toFixed(2)} km²</span></span><button type="button" data-ed="${results.indexOf(r)}" style="margin-left:auto;border:0;background:transparent;font-size:16px;color:var(--mut);padding:4px 8px" aria-label="Modifica">✎</button></label>`).join('');
  $('btnOv').disabled=cs.length<2;$('pcRun').disabled=cs.length<2;$('pcAdd').disabled=!cs.length;pcRows()}
@@ -2266,7 +2269,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.9.5';
+const APP_VER='2.9.6';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
