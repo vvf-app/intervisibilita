@@ -775,9 +775,10 @@ const fixMap=()=>{if(map._animatingZoom||map._flyToFrame)return;const c=map.getC
 map.on('moveend zoomend',()=>setTimeout(fixMap,60));
 if(window.ResizeObserver)new ResizeObserver(()=>setTimeout(fixMap,80)).observe(map.getContainer());
 $('app').addEventListener('transitionend',()=>setTimeout(fixMap,30));
-function setBig(v){const A=$('app');if(v&&A.classList.contains('full'))showMap(false);if(A.classList.contains('big')===v)return;A.classList.toggle('big',v);if(v)setTopH();$('panel').scrollTop=0;if(!v)setTimeout(()=>map.invalidateSize(),260)}
+function setBig(v){try{if(v&&picking)stopPick()}catch{}const A=$('app');if(v&&A.classList.contains('full'))showMap(false);if(A.classList.contains('big')===v)return;A.classList.toggle('big',v);if(v)setTopH();$('panel').scrollTop=0;if(!v)setTimeout(()=>map.invalidateSize(),260)}
 const sheetH=()=>mq.matches&&!$('app').classList.contains('full')?$('panel').offsetHeight:0;
-const showMap=full=>{if(!mq.matches)return;const A=$('app');if(full)A.classList.remove('big');if(A.classList.contains('full')===full)return;
+const showMap=full=>{if(!mq.matches)return;try{if(!full&&picking)stopPick()}catch{}// riaprendo il menu si annulla "Tocca il punto dell'antenna"
+ const A=$('app');if(full)A.classList.remove('big');if(A.classList.contains('full')===full)return;
  // mantiene al centro della parte visibile lo stesso punto della mappa
  const sz=map.getSize(),c=map.containerPointToLatLng([sz.x/2,(sz.y-sheetH())/2]);
  A.classList.toggle('full',full);
@@ -1320,10 +1321,10 @@ function renderSel(){const p=parsePos($('pos').value);if(!p)return;const c=selCe
  $('selBox').innerHTML=`<div class="card selc"><div class="ok"><i class="iok"></i> Cella selezionata</div><div class="nm">${esc(nm)}</div>
   ${c?`<div>${tags.map(t=>`<span class="tg">${esc(t)}</span>`).join('')}<span class="k">${cg?'CGI '+esc(cg):''}${h?' · h '+esc(h)+' m':''}</span></div>${c.ind?`<div class="k">${esc(c.ind)}</div>`:''}`:`<div class="k">Inserita a mano · non è in archivio${h?' · h '+esc(h)+' m':''}</div>`}
   <div class="kvs"><span>Gradi</span><b>${lat.toFixed(6)}, ${lon.toFixed(6)}</b><span>UTM ${z}N</span><b>E ${e.toFixed(0)} · N ${n.toFixed(0)}</b>${mg?`<span>MGRS</span><b>${mg}</b>`:''}</div>
-  <div class="b2"><button class="btn sec" id="sbEdit">✎ Modifica</button><button class="btn sec" id="sbChange">⇄ Cambia cella</button>${c?'':'<button class="btn sec full" id="sbSave">Salva in archivio</button>'}</div></div>`;
+  <div class="b2"><button class="btn sec" id="sbEdit">✎ Modifica</button>${c?'<button class="btn sec" id="sbChange">⇄ Cambia cella</button>':'<button class="btn sec del" id="sbChange" style="margin:0"><i class="ix"></i> Elimina cella</button>'}${c?'':'<button class="btn sec full" id="sbSave">Salva in archivio</button>'}</div></div>`;
  $('sbEdit').onclick=()=>{prevMode=store.get('cellmode')||'a';cellEditing=true;setMode('m');store.set('cellmode',prevMode);updPos(false);
   $('editWarn').innerHTML=selCell?`Puoi correggere fino a 30 m e resta la cella <b>${esc(nm)}</b>. Oltre, non è più quella cella e perde nome, CGI e dati dell'archivio.`:'Correggi le coordinate oppure usa «Sposta sulla mappa» e trascina l\'antenna.';cellView()};
- $('sbChange').onclick=()=>cellChange();
+ $('sbChange').onclick=e=>{if(!selCell&&!confirm2(e.currentTarget,'Elimina?'))return;cellChange()};
  if($('sbSave'))$('sbSave').onclick=()=>$('btnSaveCell').click()}
 function cellChange(){const m='a';selCell=null;clearCell();$('q').value='';$('hits').innerHTML='';setMode(m);try{renderCard()}catch{}try{drawCellLayer()}catch{}cellView()}
 const cellAutoName=()=>'Cella '+new Date().toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
@@ -1977,7 +1978,7 @@ $('btnGeo').onclick=()=>{
 
 // =================== schermate ===================
 let scr=1;
-function go(n){n=Math.max(1,Math.min(6,n));if(n>1&&n!==5&&!hasReg()){n=1;$('demSt').textContent='Prima scegli la regione.';$('reg').focus()}scr=n;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',+e.dataset.s===scr));
+function go(n){try{if(picking&&n!==2)stopPick()}catch{}n=Math.max(1,Math.min(6,n));if(n>1&&n!==5&&!hasReg()){n=1;$('demSt').textContent='Prima scegli la regione.';$('reg').focus()}scr=n;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',+e.dataset.s===scr));
  document.querySelectorAll('#steps button').forEach(b=>b.classList.toggle('on',+b.dataset.go===scr));
  $('prev').style.visibility=scr>1&&scr!==5?'visible':'hidden';if(scr===6)pasRender();
  $('next').textContent=scr===2?'Avanti: calcolo ›':scr===3?'Calcola intervisibilità ›':scr===6?'Avanti: esporta ›':scr===4?'Vedi mappa':scr===5?'Torna al calcolo':'Avanti: cella ›';
@@ -2223,7 +2224,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.8.6';
+const APP_VER='2.8.9';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
@@ -2279,7 +2280,7 @@ $('updBtn').onclick=e=>{if(e.currentTarget.dataset.ok){$('updBar').hidden=true;r
 // =================== avvio ===================
 $('reg').value='';selReg(false);
 const KEEP=['kref','cellsz','datum'];KEEP.forEach(k=>{const v=store.get('f_'+k);if(v!==null)$(k).value=v;$(k).addEventListener('change',()=>store.set('f_'+k,$(k).value))});
-setMode(store.get('cellmode')||'a');setAngMode(angMode,false);if(!$('bw').value)applySuggest(null);krefUpd();setDataMode(dataMode);go(1);if(mq.matches){$('app').classList.add('full');map.invalidateSize();map.fitBounds(ITA,fpad(4))}
+setMode('a');setAngMode(angMode,false);if(!$('bw').value)applySuggest(null);krefUpd();setDataMode(dataMode);go(1);if(mq.matches){$('app').classList.add('full');map.invalidateSize();map.fitBounds(ITA,fpad(4))}
 // archivio celle letto quando il telefono è libero (o subito se si apre Cella o Dati): è la parte più lenta con molte celle
 requestAnimationFrame(()=>setTimeout(()=>{refreshDemList();setTimeout(loadResults,300);(window.requestIdleCallback||(f=>setTimeout(f,1500)))(()=>cellsReady(),{timeout:2500})},50));
 }
