@@ -12,6 +12,7 @@
 <link rel="icon" href="favicon-scuro-v5.png" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="apple-touch-icon-v5.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--red:#a3121b;--ink:#1b1b1b;--bg:#fff;--mut:#666;--line:#ddd;--soft:#f4f4f4}
@@ -182,7 +183,8 @@ html[data-th=dark] .bsel .lab.on{background:#4a1a1e;color:#ff8a8e}
 #steps button.on{background:var(--red);color:#fff}
 #steps button.ok:not(.on){color:var(--red)}
 .scr{display:none}.scr.on{display:block}
-@media (min-width:761px){#panel{overflow:hidden;overscroll-behavior:none}#panel>.scr.on{overflow-y:auto;flex:1 1 0;min-height:0;overscroll-behavior:none}}
+@media (min-width:761px){#steps{overflow:hidden}#steps button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 2px;font-size:12px;white-space:nowrap}#steps button i{margin:0}#steps button span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#panel{overflow:hidden;overscroll-behavior:none}#panel>.scr.on{overflow-y:auto;flex:1 1 0;min-height:0;overscroll-behavior:none}}
 #foot{display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:8px 14px 14px;position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line)}
 #foot .btn{margin:0}
 #panel{display:flex;flex-direction:column}#panel>.scr.on{flex:1}
@@ -223,6 +225,9 @@ html[data-th=dark]{--bg:#16181b;--card:#1f2226;--ink:#eceff1;--mut:#9aa3ab;--lin
 html,body,#panel{background:var(--bg)}
 #panel{border-left-color:var(--line)}
 header{background:var(--hd)}
+/* iPhone/iPad installata: l'app va anche sotto la barra di stato (notch); intestazione e tasti della mappa si spostano sotto di essa */
+@media (min-width:761px){#top header{padding-top:max(10px,env(safe-area-inset-top))}#map .leaflet-top{top:env(safe-area-inset-top)}}
+#gate{padding-top:max(24px,env(safe-area-inset-top))}
 .hico{display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0!important;border-radius:10px!important;cursor:pointer}
 .hico svg{width:22px;height:22px}
 .hico.on{background:#fff!important;color:var(--red)!important}
@@ -764,6 +769,12 @@ let tileErr=0,switched=false;
 const onTileErr=()=>{if(switched||++tileErr<8||map.hasLayer(sat))return;switched=true;setBase('Satellite');diag('Mappa non raggiungibile: passo al satellite.',6000)};
 topo.on('tileerror',onTileErr);osm.on('tileerror',onTileErr);
 setTimeout(()=>{map.invalidateSize();if($('reg').value==='')map.fitBounds(ITA,fpad(4))},300);addEventListener('resize',()=>{map.invalidateSize();if(!hasReg())map.fitBounds(ITA,fpad(4))});
+// rete di sicurezza: dopo ogni spostamento/zoom e quando cambia la grandezza della mappa, riallinea confini e zone alle immagini
+// (se un'animazione viene interrotta, ad esempio cambiando regione o aprendo il menu durante lo zoom, i disegni possono restare sfasati)
+const fixMap=()=>{if(map._animatingZoom||map._flyToFrame)return;const c=map.getContainer(),z=map.getSize();if(c.clientWidth&&(c.clientWidth!==z.x||c.clientHeight!==z.y))map.invalidateSize({pan:false});map.eachLayer(l=>{if(l instanceof L.Renderer&&l._map&&l._reset)l._reset()})};
+map.on('moveend zoomend',()=>setTimeout(fixMap,60));
+if(window.ResizeObserver)new ResizeObserver(()=>setTimeout(fixMap,80)).observe(map.getContainer());
+$('app').addEventListener('transitionend',()=>setTimeout(fixMap,30));
 function setBig(v){const A=$('app');if(v&&A.classList.contains('full'))showMap(false);if(A.classList.contains('big')===v)return;A.classList.toggle('big',v);if(v)setTopH();$('panel').scrollTop=0;if(!v)setTimeout(()=>map.invalidateSize(),260)}
 const sheetH=()=>mq.matches&&!$('app').classList.contains('full')?$('panel').offsetHeight:0;
 const showMap=full=>{if(!mq.matches)return;const A=$('app');if(full)A.classList.remove('big');if(A.classList.contains('full')===full)return;
@@ -1314,8 +1325,9 @@ function renderSel(){const p=parsePos($('pos').value);if(!p)return;const c=selCe
   $('editWarn').innerHTML=selCell?`Puoi correggere fino a 30 m e resta la cella <b>${esc(nm)}</b>. Oltre, non è più quella cella e perde nome, CGI e dati dell'archivio.`:'Correggi le coordinate oppure usa «Sposta sulla mappa» e trascina l\'antenna.';cellView()};
  $('sbChange').onclick=()=>cellChange();
  if($('sbSave'))$('sbSave').onclick=()=>$('btnSaveCell').click()}
-function cellChange(){const m=store.get('cellmode')||'a';selCell=null;clearCell();$('q').value='';$('hits').innerHTML='';setMode(m);try{renderCard()}catch{}try{drawCellLayer()}catch{}cellView()}
-function cellPick(){if(!selCell)sugManual();cellChosen=true;cellEditing=false;const p=parsePos($('pos').value);cellView();if(p)centerCell(p)}
+function cellChange(){const m='a';selCell=null;clearCell();$('q').value='';$('hits').innerHTML='';setMode(m);try{renderCard()}catch{}try{drawCellLayer()}catch{}cellView()}
+const cellAutoName=()=>'Cella '+new Date().toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
+function cellPick(){if(!selCell){sugManual();if(!$('name').value.trim())$('name').value=cellAutoName()}cellChosen=true;cellEditing=false;const p=parsePos($('pos').value);cellView();if(p)centerCell(p)}
 $('btnOkCell').onclick=()=>{if(parsePos($('pos').value))cellPick()};
 $('btnEditOk').onclick=()=>{if(!parsePos($('pos').value)){$('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}cellEditing=false;setMode(prevMode);updPos(false);cellPick()};
 // la cella appena scelta va al centro della parte di mappa che si vede davvero (sotto i tasti, sopra il menu)
@@ -1348,7 +1360,7 @@ function clearCell(){cellChosen=false;cellEditing=false;
  $('roBox').innerHTML='';$('posUtm').textContent='';if(srbMk){srbMk.remove();srbMk=null}$('btnClrCell').hidden=true;try{sumCell()}catch{}try{angInfo()}catch{}try{cellView()}catch{}}
 $('btnClrCell').onclick=e=>{if(!confirm2(e.currentTarget,'Elimina?'))return;clearCell()};
 // nuova cella: si riparte puliti (cella e valori del tagliandino), restano raggio, ricevitore, lobi laterali e parametri
-$('btnNewCell').onclick=()=>{const arch=$('cellMode').classList.contains('a')&&!$('cellMode').classList.contains('m');
+$('btnNewCell').onclick=()=>{setMode('a');const arch=true;
  selCell=null;clearCell();$('q').value='';$('hits').innerHTML='';
  $('az').value='';$('bw').value='';$('angA').value='';$('angB').value='';$('omni').checked=false;$('azErr').textContent='';$('azHint').textContent='';if(arch)$('hA').value='';
  try{renderCard()}catch{}try{drawCellLayer()}catch{}$('bw').value=60;setSug('bw',true);$('angB').value=60;setSug('angB',true);try{angInfo()}catch{}
@@ -1614,14 +1626,14 @@ $('btnRun').onclick=async()=>{
   const col='#00b050';let nv=0,nm=0,nt=0,nl=0;for(const v of out.vis){if(v===2)nv++;if(v===4)nl++;if(v===3)nm++;if(v)nt++}const miss=nt?nm/nt:0;
   // lobi laterali divisi per lato (sinistro = senso antiorario guardando lungo l'azimut)
   let nlS=0,nlD=0;if(side&&nl){const st0=omni?0:az-bwT/2+conv;for(let j=0;j<Hd;j++)for(let i=0;i<Wd;i++){if(out.vis[j*Wd+i]!==4)continue;const off=(((Math.atan2(i+0.5-cxg,-(j+0.5-cyg))*180/Math.PI-st0)%360)+360)%360;off<side?nlS++:nlD++}}
-  const name=$('name').value.trim()||$('cgi').value.trim()||('Cella '+(results.length+1));
+  const name=$('name').value.trim()||$('cgi').value.trim()||cellAutoName();
   const r={miss,name,cgi:$('cgi').value.trim(),lat,lon,az,bw,side,R,hA,hT,k,conv,src,areaL:nl*cell*cell/1e6,areaLs:side?[nlS*cell*cell/1e6,nlD*cell*cell/1e6]:null,cell:cellMeta(),z0:out.z0,G,vis:out.vis,col,area:nv*cell*cell/1e6,on:true,date:new Date()};
   r.id='r'+Date.now();r.sel=true;attachAt(r);
   for(const o of results){if(o.on){o.on=false;o.grp&&o.grp.remove()}o.sel=false}r.cur=true;
   drawResult(r);results.push(r);if(autoSave())saveResult(r);renderList();
   if(miss>0.001)diag(`Attenzione: manca il DEM per il ${(miss*100).toFixed(1)}% dell'area (tratteggio grigio). Lì e dietro quelle zone il risultato non è affidabile: collegati alla rete o scarica la regione confinante.`,12000);
   st(`${miss>0.001?'⚠ DEM mancante '+(miss*100).toFixed(1)+'% · ':''}Fatto: ${r.area.toFixed(2)} km² in vista${side?' + '+r.areaL.toFixed(2)+' km² nei lobi laterali (sinistro '+r.areaLs[0].toFixed(2)+' · destro '+r.areaLs[1].toFixed(2)+')':''} · celle ${cell} m${G.grid==='dem'?' nel sistema del DEM ('+(CRS_LABEL[epsg]||epsg)+')':''} · quota antenna ${r.z0.toFixed(0)} m s.l.m. · DEM: ${src.join(', ')}${decMode.c?' · ⚠ lettura DEM tramite canvas ('+decMode.c+' tasselli): su iPhone può essere alterata':decMode.d?' · lettura DEM diretta':''}`,1);
-  go(4);showMap(true);
+  go(6);showMap(true);
  }catch(e){st('Errore: '+e.message)}
  finally{running=false;$('btnRun').disabled=false;$('next').disabled=false}
 };
@@ -1757,7 +1769,7 @@ let pasTabK='o';
 $('pasTab').onclick=e=>{const b=e.target.closest('button');if(!b)return;pasTabK=b.dataset.p;for(const x of $('pasTab').children)x.classList.toggle('on',x===b);$('pasO').hidden=pasTabK!=='o';$('pasP').hidden=pasTabK!=='p';pasRender()};
 function pasRender(){
  const cs=cellRes(),need=$('pasNeed');
- if(cs.length<2){need.hidden=false;need.innerHTML=`<b>Servono almeno 2 celle calcolate.</b><br><span class="k">${cs.length?`Finora hai elaborato solo la cella <b>${esc(cs[0].name)}</b>.`:'Non hai ancora calcolato nessuna cella.'} Calcola un'altra cella oppure riporta un calcolo dall'Archivio calcoli.</span><div class="btns"><button class="btn sec" id="pasNew">+ Altra cella</button><button class="btn sec" id="pasHist">Dall'archivio</button></div>`;
+ if(cs.length<2){need.hidden=false;need.innerHTML=cs.length?`<b><i class="iok"></i> Calcolata: ${esc(cs[0].name)}</b> <span class="k">· ${cs[0].area.toFixed(2)} km² in vista</span><br><span class="k">Per sovrapposizione o percorso servono almeno 2 celle: calcola un'altra cella oppure riporta un calcolo dall'Archivio calcoli. Se ti basta questa cella, vai avanti su <b>Esporta</b>.</span>`:`<b>Servono almeno 2 celle calcolate.</b><br><span class="k">Non hai ancora calcolato nessuna cella. Calcola una cella oppure riporta un calcolo dall'Archivio calcoli.</span>`;need.innerHTML+=`<div class="btns"><button class="btn sec" id="pasNew">+ Altra cella</button><button class="btn sec" id="pasHist">Dall'archivio</button></div>`;
   $('pasNew').onclick=()=>$('btnNewCell').click();$('pasHist').onclick=()=>$('btnHist').click()}else need.hidden=true;
  $('ovList').innerHTML=cs.map(r=>`<label class="chk"><input type="checkbox" class="ovs" data-s="${results.indexOf(r)}" ${r.sel?'checked':''}> <span><b>${esc(r.name)}</b> <span class="k">· ${r.area.toFixed(2)} km²</span></span></label>`).join('');
  $('btnOv').disabled=cs.length<2;$('pcRun').disabled=cs.length<2;$('pcAdd').disabled=!cs.length;pcRows()}
@@ -1972,7 +1984,7 @@ function go(n){n=Math.max(1,Math.min(6,n));if(n>1&&n!==5&&!hasReg()){n=1;$('demS
  if((scr===2||scr===5)&&!cellsP)cellsReady();if(scr===2){if(!cellEditing&&parsePos($('pos').value)&&!cellChosen&&selCell)cellChosen=true;try{cellView()}catch{}}if(scr===3)sumCell();if(scr===5){storInfo();renderCellsLazy()}if(scr===4){if(!window.fflate)loadLib(LIB.fflate).catch(()=>{});if(!window.jspdf)loadLib(LIB.jspdf).catch(()=>{})}{const w=scr===5;if($('app').classList.contains('wide')!==w){$('app').classList.toggle('wide',w);setTimeout(()=>map.invalidateSize(),60)}}demTemp=false;cellTemp=false;try{drawDemLayer();drawCellLayer()}catch{}$('panel').scrollTop=0;{const o=document.querySelector('#panel>.scr.on');if(o)o.scrollTop=0}store.set('scr',scr)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)});
 $('prev').onclick=()=>go(scr===6?3:scr===4?6:scr-1);
-$('next').onclick=()=>{if(scr===1){if(!hasReg()){$('demSt').textContent='Prima scegli la regione.';$('reg').focus();return}go(2)}else if(scr===2){if(!parsePos($('pos').value)){if($('cellMode').classList.contains('a'))$('selCard').innerHTML='<div class="card"><b>Seleziona prima una cella</b> dall\'archivio oppure usa Coordinate o Sulla mappa.</div>';else $('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}if(cellEditing){cellEditing=false;setMode(prevMode);updPos(false)}if(!cellChosen&&!selCell)sugManual();cellChosen=true;cellView();go(3)}else if(scr===3){if(!tagOk()){$('azErr').scrollIntoView({block:'center'});return}$('btnRun').click()}else if(scr===6)go(4);else if(scr===4)showMap(true);else go(2)};
+$('next').onclick=()=>{if(scr===1){if(!hasReg()){$('demSt').textContent='Prima scegli la regione.';$('reg').focus();return}go(2)}else if(scr===2){if(!parsePos($('pos').value)){if($('cellMode').classList.contains('a'))$('selCard').innerHTML='<div class="card"><b>Seleziona prima una cella</b> dall\'archivio oppure usa Coordinate o Sulla mappa.</div>';else $('posUtm').textContent='Inserisci le coordinate o tocca la mappa';return}if(cellEditing){cellEditing=false;setMode(prevMode);updPos(false)}if(!cellChosen&&!selCell){sugManual();if(!$('name').value.trim())$('name').value=cellAutoName()}cellChosen=true;cellView();go(3)}else if(scr===3){if(!tagOk()){$('azErr').scrollIntoView({block:'center'});return}$('btnRun').click()}else if(scr===6)go(4);else if(scr===4)showMap(true);else go(2)};
 // ---- valori suggeriti (si spengono appena li modifichi)
 const BANDS=[[/\bn?78\b|3[.,]?5\s*ghz|3500|3600|3700/i,'3500 MHz',2],[/\bn?28\b|\b700\b/i,'700 MHz',10],[/\bb?20\b|\b800\b/i,'800 MHz',10],[/\bb?8\b|\b900\b/i,'900 MHz',10],[/\bb?3\b|1800/i,'1800 MHz',5],[/\bb?1\b|2100/i,'2100 MHz',5],[/\bb?(7|38)\b|2600/i,'2600 MHz',3]];
 const TECR={'2G':15,'3G':12,'4G':8,'5G':5};
@@ -2211,7 +2223,7 @@ let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('btnInstall').hidden=false;if(!$('gate').hidden&&$('gateDone').hidden)gate()});
 $('btnInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;$('btnInstall').hidden=true};
 gate();
-const APP_VER='2.8.2';
+const APP_VER='2.8.6';
 if(IS_TAB){$('rotT').textContent='Ruota il tablet in orizzontale';$('rotS').textContent='Sul tablet l\'app si usa solo in orizzontale.'}
 // intestazione del menu ferma: il trascinamento in verticale non sposta la pagina (resta lo scorrimento orizzontale dei passi)
 {let x0=0,y0=0;const T=$('top');T.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});T.addEventListener('touchmove',e=>{const dx=Math.abs(e.touches[0].clientX-x0),dy=Math.abs(e.touches[0].clientY-y0);if(dy>dx&&e.cancelable)e.preventDefault()},{passive:false})}
